@@ -1,48 +1,139 @@
 <!DOCTYPE html>
 <html lang="ru">
+
 <head>
   <meta charset="UTF-8">
-  <title>Детали заказа №<%= order.id_Заказа %></title>
+  <title>Детали заказа №<%= order.id_Заказа %>
+  </title>
   <link rel="stylesheet" href="/styles/style.css">
   <link rel="stylesheet" href="/styles/order_details_style.css">
 </head>
+
 <body>
-  <header>
-    <button id="home-btn" class="nav-button">Главная страница</button>
-    <button id="catalog-btn" class="nav-button">Каталог товаров</button>
-    <button id="cart-btn" class="nav-button">Корзина</button>
-    <button id="checkout-btn" class="nav-button">Оформление заказа</button>
-    <button id="profile-btn" class="nav-button">Личный кабинет</button>
-    <button id="orders-btn" class="nav-button">История заказов</button>
-    <button id="stats-btn" class="nav-button">Статистика заказов</button>
-  </header>
+  <div id="header-placeholder"></div>
   <main>
-    <button class="back-btn" onclick="window.history.back();">Назад</button>
-    <h1>Детали заказа №<%= order.id_Заказа %></h1>
-    
+    <h1>Детали заказа №<%= order.id_Заказа %>
+    </h1>
+
     <div class="order-details">
       <div class="order-items">
         <% order.items.forEach(function(item) { %>
           <div class="order-item-card">
             <img src="/<%= item.image %>" alt="<%= item.name %>">
             <div class="info">
-              <h2><%= item.name %></h2>
-              <p>Цена: <%= item.price %> ₽</p>
-              <p>Количество: <%= item.quantity %></p>
-              <p>Итого: <%= item.price * item.quantity %> ₽</p>
+              <h2>
+                <%= item.name %>
+              </h2>
+              <p>Цена: <%= parseFloat(item.price).toFixed(2) %> ₽</p>
+              <p>Количество: <%= item.quantity %>
+              </p>
+              <p>Итого: <%= (parseFloat(item.price) * parseFloat(item.quantity)).toFixed(2) %> ₽</p>
             </div>
           </div>
-        <% }); %>
+          <% }); %>
       </div>
-      
+
       <div class="order-summary">
-        <p><strong>Общая стоимость:</strong> <%= order.total %> ₽</p>
-        <p><strong>Статус заказа:</strong> <%= order.status %></p>
-        <p><strong>Адрес доставки:</strong> <%= order.address %></p>
+        <p><strong>Общая стоимость:</strong>
+          <%= parseFloat(order.total).toFixed(2) %> ₽
+        </p>
+        <p><strong>Статус заказа:</strong>
+          <%= order.status %>
+        </p>
+        <p><strong>Адрес доставки:</strong>
+          <%= order.address %>
+        </p>
+        <hr>
+        <p><strong>Телефон сборщика:</strong>
+          <% if (order.pickerPhone) { %>
+            <%= order.pickerPhone %>
+              <% } else { %>
+                не назначен
+                <% } %>
+        </p>
+        <p><strong>Телефон курьера:</strong>
+          <% if (order.courierPhone) { %>
+            <%= order.courierPhone %>
+              <% } else { %>
+                не назначен
+                <% } %>
+        </p>
       </div>
+
     </div>
+
+    <!-- Блок «Отзыв» -->
+    <div class="review-section">
+      <% if (order.status==='Доставлен' || order.status==='Отменён' ) { %>
+        <% if (order.review) { %>
+          <!-- Если отзыв уже есть -->
+          <div class="review-card existing">
+            <h2>Ваш отзыв</h2>
+            <div class="rating-display">
+              <% for (let i=1; i <=5; i++) { %>
+                <% if (i <=order.review.Оценка) { %>
+                  <span class="star filled">★</span>
+                  <% } else { %>
+                    <span class="star">☆</span>
+                    <% } %>
+                      <% } %>
+            </div>
+            <p class="review-text">
+              <%= order.review.Текст_отзыва %>
+            </p>
+
+            <h3>Ответ администратора</h3>
+            <% if (order.review.Ответ_администратора) { %>
+              <p class="admin-response">
+                <%= order.review.Ответ_администратора %>
+              </p>
+              <% } else { %>
+                <p class="admin-response">Администратор пока не оставил ответ.</p>
+                <% } %>
+          </div>
+          <% } else { %>
+            <!-- Форма для добавления нового отзыва -->
+            <div class="review-card">
+              <h2>Оставить отзыв</h2>
+              <form id="review-form" method="POST" action="/submit-review">
+                <input type="hidden" name="orderId" value="<%= order.id_Заказа %>">
+
+                <!-- Звёздная шкала -->
+                <div class="rating-area">
+                  <input type="radio" id="star-5" name="rating" value="5" required>
+                  <label for="star-5" title="Оценка «5»"></label>
+                  <input type="radio" id="star-4" name="rating" value="4">
+                  <label for="star-4" title="Оценка «4»"></label>
+                  <input type="radio" id="star-3" name="rating" value="3">
+                  <label for="star-3" title="Оценка «3»"></label>
+                  <input type="radio" id="star-2" name="rating" value="2">
+                  <label for="star-2" title="Оценка «2»"></label>
+                  <input type="radio" id="star-1" name="rating" value="1">
+                  <label for="star-1" title="Оценка «1»"></label>
+                </div>
+
+                <!-- Текстовый отзыв -->
+                <textarea name="reviewText" id="review-text" rows="4" placeholder="Напишите ваш отзыв..."
+                  required></textarea>
+
+                <button type="submit" class="submit-review-btn">Отправить отзыв</button>
+              </form>
+            </div>
+            <% } %>
+              <% } else { %>
+                <!-- Если статус не «Доставлен»/«Отменён» -->
+                <div class="review-card locked">
+                  <p>Пожалуйста, дождитесь завершения заказа («<%= order.status %>»), чтобы оставить отзыв.</p>
+                </div>
+                <% } %>
+    </div>
+
+
   </main>
-  <footer></footer>
+
+  <script src="/loadLayout.js"></script>
   <script src="/frontend.js"></script>
+  <script src="/app.js"></script>
 </body>
+
 </html>

@@ -8,18 +8,9 @@
   <link rel="stylesheet" href="styles/main_style.css">
 </head>
 <body>
-  <header>
-    <button id="home-btn" class="nav-button">Главная страница</button>
-    <button id="catalog-btn" class="nav-button">Каталог товаров</button>
-    <button id="cart-btn" class="nav-button">Корзина</button>
-    <button id="checkout-btn" class="nav-button">Оформление заказа</button>
-    <button id="profile-btn" class="nav-button">Личный кабинет</button>
-    <button id="orders-btn" class="nav-button">История заказов</button>
-    <button id="stats-btn" class="nav-button">Статистика продаж</button>
-  </header>
-
+  <div id="header-placeholder"></div>
   <main>
-    <h1>Добро пожаловать в супермаркет "Восьмёрочка"</h1>
+    <h1>Добро пожаловать в супермаркет Восьмёрочка</h1>
 
     <div class="action-buttons">
       <p>Ознакомьтесь с ассортиментом</p>
@@ -34,6 +25,11 @@
         <button id="login-btn" type="submit">Войти</button>
       </form>
     </div>
+    <div class="sales-section">
+      <h2>Товары со скидкой</h2>
+      <div class="sale-cards-container" id="saleCardsContainer"></div>
+    </div>
+
     <div id="cookie-overlay" class="cookie-overlay">
       <div id="cookie-consent-banner" class="cookie-banner">
         <p>
@@ -45,9 +41,9 @@
       </div>
     </div>
   </main>
-
-
+  <div id="footer-placeholder"></div>
   <script src="/app.js"></script>
   <script src="/frontend.js"></script>
+  <script src="/loadLayout.js"></script>
 </body>
 </html>

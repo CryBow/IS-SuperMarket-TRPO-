@@ -1,129 +1,117 @@
-document.getElementById("home-btn").addEventListener("click", () => {
-    fetch("/home")
-        .then(response => response.text())
-        .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-        });
-});
-
-document.getElementById("catalog-btn").addEventListener("click", () => {
-    fetch("/catalog")
-        .then(response => response.text())
-        .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-        });
-});
-
-document.getElementById("cart-btn").addEventListener("click", () => {
-    fetch("/cart")
-        .then(response => response.text())
-        .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-        });
-});
-
-document.getElementById("checkout-btn").addEventListener("click", () => {
-    fetch("/checkout")
-        .then(response => response.text())
-        .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-        });
-});
-
-document.getElementById("profile-btn").addEventListener("click", () => {
-    fetch("/profile")
-        .then(response => response.text())
-        .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-        });
-});
-
-document.getElementById("orders-btn").addEventListener("click", () => {
-    fetch("/orders")
-        .then(response => response.text())
-        .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-        });
-});
-
-document.getElementById("stats-btn").addEventListener("click", () => {
-    fetch("/stats")
-        .then(response => response.text())
-        .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-        });
-});
-
-
-document.querySelectorAll('.add-to-cart-btn').forEach(button => {
-    button.addEventListener('click', async () => {
-        const productId = button.dataset.id;
-        const productName = button.dataset.name;
-        const productPrice = parseFloat(button.dataset.price);
-        const productImage = button.dataset.image;
-
-        await fetch('/add-to-cart', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                product: {
-                    id: productId,
-                    name: productName,
-                    price: productPrice,
-                    image: productImage
-                }
-            })
-        });
-
-        alert('Товар добавлен в корзину');
-    });
-});
-
-
-document.addEventListener('DOMContentLoaded', async () => {
-    const loginSection = document.querySelector('.login-section');
-    const loginBtn = document.getElementById('login-btn');
-
-    try {
-        const res = await fetch('/api/session-info');
-        const data = await res.json();
-
-        if (data.authorized) {
-            loginSection.querySelector('p').textContent = `Вы успешно авторизовались`;
-            loginBtn.textContent = 'Вы вошли';
-            loginBtn.style.backgroundColor = '#4CAF50';
-            loginBtn.disabled = true;
-        }
-    } catch (err) {
-        console.error('Ошибка получения данных о сессии:', err);
-    }
-});
-
 document.addEventListener('DOMContentLoaded', () => {
-    const overlay = document.getElementById('cookie-overlay');
-    const acceptBtn = document.getElementById('accept-cookies');
-  
-    if (!document.cookie.includes('cookiesAccepted=true')) {
-      overlay.style.display = 'flex';
+    const checkoutBtn = document.getElementById("checkout-btn");
+    if (checkoutBtn) {
+        checkoutBtn.addEventListener("click", () => {
+            fetch("/checkout")
+                .then(response => response.text())
+                .then(html => {
+                    document.open();
+                    document.write(html);
+                    document.close();
+                });
+        });
     }
-  
-    acceptBtn?.addEventListener('click', () => {
-      document.cookie = "cookiesAccepted=true; max-age=" + (60 * 60 * 24 * 365) + "; path=/";
-      overlay.style.display = 'none';
+
+    const ordersBtn = document.getElementById("orders-btn");
+    if (ordersBtn) {
+        ordersBtn.addEventListener("click", () => {
+            fetch("/orders")
+                .then(response => response.text())
+                .then(html => {
+                    document.open();
+                    document.write(html);
+                    document.close();
+                });
+        });
+    }
+
+    const statsBtn = document.getElementById("stats-btn");
+    if (statsBtn) {
+        statsBtn.addEventListener("click", () => {
+            window.location.href = "/";
+        });
+    }
+
+    // Обработчики кнопок "Добавить в корзину"
+    document.querySelectorAll('.add-to-cart-btn').forEach(button => {
+        button.addEventListener('click', async () => {
+            const productId = button.dataset.id;
+            const productName = button.dataset.name;
+            const productPrice = parseFloat(button.dataset.price);
+            const productImage = button.dataset.image;
+
+            await fetch('/add-to-cart', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    product: {
+                        id: productId,
+                        name: productName,
+                        price: productPrice,
+                        image: productImage
+                    }
+                })
+            });
+
+            alert('Товар добавлен в корзину');
+        });
     });
-  });
-  
+
+    // Авторизация
+    (async () => {
+        const loginSection = document.querySelector('.login-section');
+        const loginBtn = document.getElementById('login-btn');
+        if (!loginSection || !loginBtn) return;
+
+        try {
+            const res = await fetch('/api/session-info');
+            const data = await res.json();
+
+            if (data.authorized) {
+                loginSection.querySelector('p').textContent = `Вы успешно авторизовались`;
+                loginBtn.textContent = 'Вы вошли';
+                loginBtn.style.backgroundColor = '#4CAF50';
+                loginBtn.disabled = true;
+            }
+        } catch (err) {
+            console.error('Ошибка получения данных о сессии:', err);
+        }
+    })();
+
+    // Загрузка акционных товаров
+    loadSalesProducts();
+});
+
+async function loadSalesProducts() {
+    console.log("Загрузка акционных товаров...");
+    try {
+        const res = await fetch('/api/discount-products');
+        const products = await res.json();
+
+        const container = document.getElementById('saleCardsContainer');
+        if (!container) {
+            console.warn('Элемент #saleCardsContainer не найден на странице');
+            return;
+        }
+
+        container.innerHTML = '';
+
+        products.forEach(product => {
+            const discountedPrice = (product.Цена * (1 - product.Размер_скидки / 100)).toFixed(2);
+
+            const card = document.createElement('div');
+            card.className = 'sale-card';
+            card.innerHTML = `
+                <img src="/${product.Изображение}" alt="${product.Название_товара}">
+                <h3>${product.Название_товара}</h3>
+                <div class="original-price">${product.Цена} ₽</div>
+                <div class="discount-price">${discountedPrice} ₽</div>
+            `;
+            container.appendChild(card);
+        });
+
+        console.log('Акционные товары успешно загружены:', products);
+    } catch (err) {
+        console.error('Ошибка загрузки акционных товаров:', err);
+    }
+}

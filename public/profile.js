@@ -17,22 +17,34 @@ window.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('middle-name').value = user["Отчество"] || user.middleName || '';
       document.getElementById('gender').value = user["Пол"] || user.gender || '';
       document.getElementById('phone').value = user["Телефон"] || user.phone || '';
-      document.getElementById('address').value = user["Адрес"] || user.address || '';
+      document.getElementById('address').value = user["Адрес_доставки"] || user.address || '';
   
-      if (user["Дата_Рождения"] || user.birthDate) {
-        const isoDate = user["Дата_Рождения"] || user.birthDate;
-        let d = new Date(isoDate);
-        const formattedDate = d.toLocaleDateString('en-CA');
-        document.getElementById('birth-date').value = formattedDate;
+      // if (user["Дата_Рождения"] || user.birthDate) {
+      //   const isoDate = user["Дата_Рождения"] || user.birthDate;
+      //   let d = new Date(isoDate);
+      //   const formattedDate = d.toLocaleDateString('en-CA');
+      //   document.getElementById('birth-date').value = formattedDate;
 
-      }
+      // }
       document.getElementById('profile-password').value = '';
+      
+      const balanceSpan = document.getElementById('balance-amount');
+      const bonusSpan = document.getElementById('bonus-amount');
+
+      balanceSpan.textContent = parseFloat(user.Баланс).toFixed(2);
+      bonusSpan.textContent = parseFloat(user.Баланс_баллов).toFixed(2);
+
+    // Обработчик для кнопки «Пополнить»
+    document.getElementById('top-up-btn').addEventListener('click', () => {
+      window.location.href = '/balance.html';
+    });
+
     } catch (err) {
       console.error('Ошибка при загрузке профиля:', err);
       alert('Ошибка при загрузке профиля');
     }
   
-    const profileForm = document.getElementById('profile-form');
+    const profileForm = document.getElementById('update-btn');
     const logoutBtn = document.getElementById('logout-btn');
     
     // Обработчик отправки формы "Обновить данные"
@@ -45,7 +57,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         const gender = document.getElementById('gender').value;
         const phone = document.getElementById('phone').value.trim();
         const address = document.getElementById('address').value.trim();
-        const birthDate = document.getElementById('birth-date').value.trim();
+        // const birthDate = document.getElementById('birth-date').value.trim();
         const password = document.getElementById('profile-password').value.trim();
   
         const email = document.getElementById('email').value; 
@@ -124,6 +136,11 @@ async function loadOrders() {
             <p><strong>Сумма:</strong> ${order.Стоимость_заказа} ₽</p>
             <p><strong>Количество позиций:</strong> ${order.total_items}</p>
           `;
+
+          orderCard.addEventListener('click', () => {
+          window.location.href = `/order-details/${order.id_Заказа}`;
+          });
+          
           ordersContainer.appendChild(orderCard);
         });
       }

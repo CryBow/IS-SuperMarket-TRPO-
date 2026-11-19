@@ -104,16 +104,64 @@ textarea:focus {
     outline: none;
 }
 
+/* Карточка с балансом и бонусами */
+.balance-card {
+  border-radius: 8px;
+  max-width: 500px;
+  margin: 20px auto;
+  padding: 20px;
+  background-color: #fff;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+.balance-card p {
+  font-size: 16px;
+  color: #333;
+  line-height: 1.5;
+}
+
+.balance-card strong {
+  color: #394871;
+}
+
+.balance-btn {
+  display: block;
+  margin: 15px auto 0 auto;
+  padding: 10px 20px;
+  background-color: #394871;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.balance-btn:hover {
+  background-color: #2f3a58;
+}
+
+.balance-value {
+  display: inline-block;
+  border: 1px solid #394871;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background-color: #f9f9f9;
+  font-weight: bold;
+  color: #2a3a72;
+  margin-left: 8px; /* небольшой отступ слева от текста «Текущий баланс:» */
+}
+
 /* Стили для карточек заказов */
 .order-card {
-    border: 1px solid #ddd;
     border-radius: 8px;
-    padding: 15px;
-    margin: 10px auto;
-    width: 100%;
+    max-width: 500px;
+    margin: 15px auto;
+    padding: 20px;
     max-width: 500px;
     background-color: #fff;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    cursor: pointer;
   }
   
   .order-card p {

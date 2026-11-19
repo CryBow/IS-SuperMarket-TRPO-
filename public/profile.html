@@ -3,19 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <title>Личный кабинет</title>
-  <link rel="stylesheet" href="styles/style.css">
-  <link rel="stylesheet" href="styles/profile_style.css">
+  <link rel="stylesheet" href="/styles/style.css">
+  <link rel="stylesheet" href="/styles/profile_style.css">
 </head>
 <body>
-  <header>
-    <button id="home-btn" class="nav-button">Главная страница</button>
-    <button id="catalog-btn" class="nav-button">Каталог товаров</button>
-    <button id="cart-btn" class="nav-button">Корзина</button>
-    <button id="checkout-btn" class="nav-button">Оформление заказа</button>
-    <button id="profile-btn" class="nav-button">Личный кабинет</button>
-    <button id="orders-btn" class="nav-button">История заказов</button>
-    <button id="stats-btn" class="nav-button">Статистика продаж</button>
-   </header>
+  <div id="header-placeholder"></div>
    <main>
     <h1>Мой профиль</h1>
     <div class="profile-container">
@@ -44,9 +36,6 @@
         <label for="address">Адрес:</label>
         <textarea id="address" name="address" required></textarea>
 
-        <label for="birth-date">Дата рождения:</label>
-        <input type="date" id="birth-date" name="birthDate" required>
-
         <label for="profile-password">Пароль:</label>
         <input type="password" id="profile-password" name="password" required>
 
@@ -56,11 +45,26 @@
         </div>
       </form>
     </div>
+
+
+    <div class="balance-card">
+      <p>
+        <strong>Текущий баланс:</strong>
+        <span id="balance-amount" class="balance-value">0.00</span> ₽
+      </p>
+      <p>
+        <strong> Баланс бонусов:</strong>
+        <span id="bonus-amount" class="balance-value">0</span>
+      </p>
+      <button id="top-up-btn" class="balance-btn" type="button">Пополнить</button>
+    </div>
+
+
     <div id="order-history">
       <h2>История заказов</h2>
     </div>
   </main>
-  <footer></footer>
+  <script src="/loadLayout.js"></script>
   <script src="/frontend.js"></script>
   <script src="app.js"></script>
   <script src="/profile.js"></script>

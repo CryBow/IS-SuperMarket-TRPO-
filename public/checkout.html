@@ -7,15 +7,7 @@
   <link rel="stylesheet" href="styles/checkout_style.css">
 </head>
 <body>
-  <header>
-    <button id="home-btn" class="nav-button">Главная страница</button>
-    <button id="catalog-btn" class="nav-button" >Каталог товаров</button>
-    <button id="cart-btn" class="nav-button">Корзина</button>
-    <button id="checkout-btn" class="nav-button">Оформление заказа</button>
-    <button id="profile-btn" class="nav-button" >Личный кабинет</button>
-    <button id="orders-btn" class="nav-button">История заказов</button>
-    <button id="stats-btn" class="nav-button" >Статистика продаж</button>
-  </header>
+  <div id="header-placeholder"></div>
   <main>
     <h1>Оформление заказа</h1>
     <div id="checkout-items"></div>
@@ -24,10 +16,29 @@
       <div id="total-price"></div> 
       <input type="text" id="address" placeholder="Адрес" disabled />
     </div>
-
-    <button class="main-checkout-btn" id="confirm-order-btn">Оформить заказ</button>
+  
+    <div id="payment-card">
+      <div class="payment-info">
+        <div class="balance-section">
+          <h3>Текущий баланс:</h3>
+          <p id="balance-amount">0 ₽</p>
+          <p id="balance-after" class="balance-after"></p>
+        </div>
+        <div class="bonus-section">
+          <h3>Бонусы: <span id="bonus-amount">0</span></h3>
+          <label for="bonus-slider" class="slider-label">Оплата бонусами (максимум 50%):</label>
+          <input type="range" id="bonus-slider" min="0" step="1" value="0" />
+          <p>Списать: <span id="bonus-used">0</span> бонусов</p>
+        </div>
+      </div>
+      <div class="final-amount">
+        <h3>Сумма к оплате: <span id="final-payment">0 ₽</span></h3>
+        <p id="balance-hint" class="balance-hint"></p>
+      </div>
+    </div>
+    <button class="main-checkout-btn" id="confirm-order-btn">Оплатить заказ</button>
   </main>
-  <footer></footer>
+  <script src="/loadLayout.js"></script>
   <script src="/frontend.js"></script>
   <script src="/checkout.js"></script>
   <script src="app.js"></script>

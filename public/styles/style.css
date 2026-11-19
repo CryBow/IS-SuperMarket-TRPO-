@@ -1,27 +1,52 @@
-/* Основной стиль для хедера */
-header {
-  background-color: #394871;
-  padding: 20px;
+/* Отступы */
+.header-container {
+  max-width: 60%;
+  margin: 0 auto;
   display: flex;
-  justify-content: space-around;
   align-items: center;
-  flex-wrap: wrap;
 }
 
 .nav-button {
   background-color: white;
-  color: #394871;
-  border: 2px solid #394871;
-  padding: 10px 20px;
+  border: none;
+  margin: 0 5px;
+  padding: 10px;
   border-radius: 10px;
-  font-weight: bold;
   cursor: pointer;
-  transition: all 0.3s ease;
-  min-width: 150px;
-  text-align: center;
 }
 
-.nav-button:hover {
+.nav-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Разделитель */
+.divider {
+  width: 2px;
+  height: 30px;
+  background-color: white;
+  margin: 0 10px;
+}
+
+/* Подвал */
+#universal-footer {
   background-color: #394871;
   color: white;
+  padding: 20px 0;
+  text-align: center;
+  /* margin-top: 40px; */
 }
+
+.nav-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nav-button span {
+  color: #394871;
+  font-weight: bold;
+}
+.nav-button:hover span {
+  color: white;
+}
+
