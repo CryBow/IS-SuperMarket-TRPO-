@@ -29,14 +29,7 @@ await Promise.all([
     const btn = document.getElementById(id);
     if (btn) {
       btn.addEventListener("click", () => {
-        fetch(path)
-          .then(res => res.text())
-          .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-          })
-          .catch(err => console.error(`Ошибка перехода по ${path}:`, err));
+        window.location.href = path;
       });
     }
   });

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Личный кабинет сотрудника</title>
+  <link rel="stylesheet" href="styles/style.css">
+  <link rel="stylesheet" href="styles/main_style.css">
+  <link rel="stylesheet" href="styles/employee_profile_style.css">
+</head>
+<body>
+  <div id="header-placeholder"></div>
+  <main>
+    <h1>Профиль сотрудника</h1>
+    <div id="employee-roles">
+        <h2>Роли сотрудника</h2>
+    <div id="roles-list"></div>
+    </div>
+    <div class="profile-container">
+      <form id="employee-profile-form" method="POST" action="/update-employee-profile">
+        <label for="employee-email">Email:</label>
+        <input type="email" id="employee-email" name="email" readonly>
+
+        <label for="employee-last-name">Фамилия:</label>
+        <input type="text" id="employee-last-name" name="lastName" required>
+
+        <label for="employee-first-name">Имя:</label>
+        <input type="text" id="employee-first-name" name="firstName" required>
+
+        <label for="employee-middle-name">Отчество:</label>
+        <input type="text" id="employee-middle-name" name="middleName" required>
+
+        <label for="employee-password">Пароль:</label>
+        <input type="password" id="employee-password" name="password" required>
+
+        <div class="profile-buttons">
+          <button id="update-employee-btn" class="update-btn" type="submit">Сохранить данные</button>
+          <button id="logout-employee-btn" class="logout-btn" type="button">Выйти</button>
+        </div> 
+        <!-- <div class="employee-stats-button">
+          <button id="employee-stats-btn" class="emp-stats-btn" type="button">Статистика сотрудника</button>
+        </div> -->
+      </form>
+    </div>
+
+
+  </main>
+  <script src="/loadLayout-employee.js"></script>
+  <script src="/frontend.js"></script>
+  <script src="/empForm.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

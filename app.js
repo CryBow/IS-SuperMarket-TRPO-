@@ -255,7 +255,7 @@ app.get('/order-details/:id', async (req, res) => {
         z."id_Заказа", 
         z."Статус_заказа", 
         z."Стоимость_заказа", 
-        u."Адрес_доставки"
+        COALESCE(z."Адрес_доставки", u."Адрес_доставки") AS "Адрес_доставки"
       FROM "Заказы" z
       JOIN "Покупатель" u ON u."id_Покупателя" = z."id_Покупателя"
       WHERE z."id_Заказа" = $1
@@ -395,6 +395,16 @@ app.get('/register', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'register.html'));
 });
 
+// Страница авторизации сотрудника
+app.get('/employeeLogin', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'employeeLogin.html'));
+});
+
+// Личный кабинет сотрудника
+app.get('/employeeForm', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'employeeForm.html'));
+});
+
 
 
 
@@ -526,6 +536,271 @@ app.get('/logout', (req, res) => {
     }
     res.sendFile(path.join(__dirname, "/form.html"));
   });
+});
+
+
+// ===== Сотрудники =====
+
+// POST /login_employee
+app.post('/login_employee', async (req, res) => {
+  const { email, password } = req.body;
+  try {
+    const result = await pool.query(
+      'SELECT * FROM "Сотрудники" WHERE email = $1 AND "Пароль" = $2',
+      [email, password]
+    );
+
+    if (result.rows.length > 0) {
+      req.session.employeeId = result.rows[0].id_Сотрудника;
+      console.log('Логин сотрудника успешен, employeeId:', req.session.employeeId);
+      res.send('Успешный вход');
+    } else {
+      res.status(401).send('Неверный логин или пароль');
+    }
+  } catch (error) {
+    console.error('Ошибка при авторизации сотрудника', error);
+    res.status(500).send('Ошибка сервера');
+  }
+});
+
+// Получить профиль сотрудника
+app.get('/api/employee/profile', (req, res) => {
+  const employeeId = req.session.employeeId;
+
+  if (!employeeId) {
+    return res.status(401).json({ error: 'Не авторизован' });
+  }
+
+  const query = `
+    SELECT s."Фамилия", s."Имя", s."Отчество", s.email, s."Пароль",
+           array_agg(r."Название") AS "Роли"
+    FROM "Сотрудники" s
+    LEFT JOIN "Сотрудник_Роли" sr ON s."id_Сотрудника" = sr."id_Сотрудника"
+    LEFT JOIN "Роли_Сотрудников" r ON sr."id_Роли" = r."id_Роли"
+    WHERE s."id_Сотрудника" = $1
+    GROUP BY s."id_Сотрудника"
+  `;
+
+  pool.query(query, [employeeId])
+    .then(result => {
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'Профиль не найден' });
+      }
+      res.json(result.rows[0]);
+    })
+    .catch(err => {
+      console.error('Ошибка получения профиля сотрудника:', err);
+      res.status(500).json({ error: 'Ошибка сервера' });
+    });
+});
+
+// Обновить профиль сотрудника
+app.put('/api/employee/profile', async (req, res) => {
+  const employeeId = req.session.employeeId;
+  const { lastName, firstName, middleName, email, password } = req.body;
+
+  if (!employeeId) {
+    return res.status(401).json({ error: 'Не авторизован' });
+  }
+
+  try {
+    await pool.query(`
+      UPDATE "Сотрудники"
+      SET "Фамилия" = $1, "Имя" = $2, "Отчество" = $3, email = $4, "Пароль" = $5
+      WHERE "id_Сотрудника" = $6
+    `, [lastName, firstName, middleName, email, password, employeeId]);
+
+    res.sendStatus(200);
+  } catch (err) {
+    console.error('Ошибка обновления данных:', err);
+    res.status(500).send('Ошибка обновления данных');
+  }
+});
+
+// ===== Сборщик =====
+
+// Получение заказов сборщика
+app.get('/api/collector/orders', async (req, res) => {
+  const id_Сотрудника = req.session.employeeId;
+  const query = `
+    SELECT з."id_Заказа", з."Дата_создания", з."Статус_заказа"
+    FROM "Заказы" з
+    JOIN "Заказ_Сотрудник" зс ON зс."id_Заказа" = з."id_Заказа"
+    WHERE зс."id_Сотрудника" = $1 AND зс."Роль" = 'Сборщик'
+    ORDER BY з."id_Заказа" DESC
+  `;
+  try {
+    const result = await pool.query(query, [id_Сотрудника]);
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Ошибка получения заказов сборщика:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+// Данные покупателя и статус заказа
+app.get('/api/collector/order/:id/customer', async (req, res) => {
+  const query = `
+    SELECT п."Имя", п."Телефон", з."Статус_заказа"
+    FROM "Заказы" з
+    JOIN "Покупатель" п ON з."id_Покупателя" = п."id_Покупателя"
+    WHERE з."id_Заказа" = $1
+  `;
+  try {
+    const result = await pool.query(query, [req.params.id]);
+    res.json(result.rows[0] || {});
+  } catch (err) {
+    console.error('Ошибка получения покупателя по заказу:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+// Получить товары в заказе
+app.get('/api/collector/order/:id/items', async (req, res) => {
+  const query = `
+    SELECT т."id_Товара", т."Название_товара" AS "Название", кт."Количество"
+    FROM "Заказы" з
+    JOIN "Корзина" к ON к."id_Заказа" = з."id_Заказа"
+    JOIN "Корзина_Товар" кт ON кт."id_Корзины" = к."id_Корзины"
+    JOIN "Товар" т ON т."id_Товара" = кт."id_Товара"
+    WHERE з."id_Заказа" = $1
+  `;
+  try {
+    const result = await pool.query(query, [req.params.id]);
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Ошибка получения товаров заказа:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+// Завершить заказ (только если он еще не собран)
+app.post('/api/collector/order/:id/complete', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `UPDATE "Заказы"
+       SET "Статус_заказа" = 'Собран'
+       WHERE "id_Заказа" = $1
+         AND "Статус_заказа" IN ('Оформлен', 'В сборке')`,
+      [req.params.id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(409).send('Заказ уже собран или недоступен для изменения');
+    }
+
+    res.sendStatus(200);
+  } catch (err) {
+    console.error('Ошибка завершения сборки заказа:', err);
+    res.status(500).send('Ошибка сервера');
+  }
+});
+
+// Получить все товары
+app.get('/api/collector/products', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT "id_Товара", "Название_товара", "Цена" FROM "Товар"');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Ошибка получения товаров:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+// Добавить товары в заказ
+app.post('/api/collector/order/:id/add-products', async (req, res) => {
+  const { products } = req.body;
+  const orderId = req.params.id;
+
+  if (!Array.isArray(products)) {
+    return res.status(400).send('Не передан список товаров');
+  }
+
+  try {
+    const orderRes = await pool.query(
+      'SELECT "Статус_заказа" FROM "Заказы" WHERE "id_Заказа" = $1',
+      [orderId]
+    );
+    if (orderRes.rowCount === 0) {
+      return res.status(404).send('Заказ не найден');
+    }
+    if (!['Оформлен', 'В сборке'].includes(orderRes.rows[0]["Статус_заказа"])) {
+      return res.status(409).send('Заказ уже собран или недоступен для изменения');
+    }
+
+    const basketRes = await pool.query(
+      'SELECT "id_Корзины" FROM "Корзина" WHERE "id_Заказа" = $1',
+      [orderId]
+    );
+    const basketId = basketRes.rows[0]?.["id_Корзины"];
+    if (!basketId) {
+      return res.status(404).send('Корзина заказа не найдена');
+    }
+
+    for (const p of products) {
+      await pool.query(`
+        INSERT INTO "Корзина_Товар" ("id_Корзины", "id_Товара", "Количество")
+        VALUES ($1, $2, $3)
+        ON CONFLICT ("id_Корзины", "id_Товара")
+        DO UPDATE SET "Количество" = "Корзина_Товар"."Количество" + EXCLUDED."Количество"
+      `, [basketId, p.id, p.qty]);
+    }
+
+    res.sendStatus(200);
+  } catch (err) {
+    console.error('Ошибка добавления товаров в заказ:', err);
+    res.status(500).send('Ошибка сервера');
+  }
+});
+
+// ===== Курьер =====
+
+app.get('/api/courier/orders', async (req, res) => {
+  const employeeId = req.session.employeeId;
+
+  try {
+    const result = await pool.query(`
+      SELECT з."id_Заказа", з."Статус_заказа",
+             COALESCE(з."Адрес_доставки", п."Адрес_доставки") AS "Адрес_доставки",
+             п."Фамилия", п."Имя", п."Телефон"
+      FROM "Заказы" з
+      JOIN "Покупатель" п ON з."id_Покупателя" = п."id_Покупателя"
+      JOIN "Заказ_Сотрудник" зс ON з."id_Заказа" = зс."id_Заказа"
+      WHERE зс."id_Сотрудника" = $1
+        AND зс."Роль" = 'Курьер'
+        AND з."Статус_заказа" IN ('Собран', 'В пути', 'Доставлен', 'Отменён')
+      ORDER BY
+        CASE
+          WHEN з."Статус_заказа" IN ('Доставлен', 'Отменён') THEN 1
+          ELSE 0
+        END,
+        з."Дата_создания" ASC
+    `, [employeeId]);
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Ошибка получения заказов курьера:', err);
+    res.status(500).send('Ошибка при получении заказов');
+  }
+});
+
+// Обновить статус заказа
+app.put('/api/courier/orders/:id/status', async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  try {
+    await pool.query(`
+      UPDATE "Заказы"
+      SET "Статус_заказа" = $1
+      WHERE "id_Заказа" = $2
+    `, [status, id]);
+    console.log('Обновление статуса заказа:', { id, status });
+    res.sendStatus(200);
+  } catch (err) {
+    console.error('Ошибка при обновлении статуса заказа:', err);
+    res.status(500).send('Ошибка при обновлении статуса');
+  }
 });
 
 
@@ -772,13 +1047,42 @@ app.post('/create-order', async (req, res) => {
     }
     const balancePayment = toPay;
 
-    // Создаем заказ в таблице Заказы
+    // Создаем заказ в таблице Заказы (адрес доставки сохраняем в самом заказе)
     const orderRes = await client.query(
-      `INSERT INTO "Заказы" ("Статус_заказа", "Стоимость_заказа", "id_Покупателя")
-       VALUES ('Оформлен', $1, $2) RETURNING "id_Заказа"`,
-      [toPay, user.id_Покупателя]
+      `INSERT INTO "Заказы"
+         ("Статус_заказа", "Стоимость_заказа", "Оплачено_баллами", "Оплачено_картой", "Адрес_доставки", "id_Покупателя")
+       VALUES ('Оформлен', $1, $2, $3, $4, $5)
+       RETURNING "id_Заказа"`,
+      [total, bonusPayment, balancePayment, String(address).trim(), user.id_Покупателя]
     );
     const orderId = orderRes.rows[0]["id_Заказа"];
+
+    // Привязываем заказ к сборщику и курьеру, иначе он не попадет в их списки
+    for (const role of ['Сборщик', 'Курьер']) {
+      const employeeRes = await client.query(
+        `SELECT sr."id_Сотрудника"
+         FROM "Сотрудник_Роли" sr
+         JOIN "Роли_Сотрудников" r ON r."id_Роли" = sr."id_Роли"
+         LEFT JOIN "Заказ_Сотрудник" zs
+                ON zs."id_Сотрудника" = sr."id_Сотрудника" AND zs."Роль" = $1
+         LEFT JOIN "Заказы" z
+                ON z."id_Заказа" = zs."id_Заказа"
+               AND z."Статус_заказа" NOT IN ('Доставлен', 'Отменён')
+         WHERE r."Название" = $1
+         GROUP BY sr."id_Сотрудника"
+         ORDER BY COUNT(z."id_Заказа") ASC, sr."id_Сотрудника" ASC
+         LIMIT 1`,
+        [role]
+      );
+
+      if (employeeRes.rowCount > 0) {
+        await client.query(
+          `INSERT INTO "Заказ_Сотрудник" ("id_Заказа", "id_Сотрудника", "Роль")
+           VALUES ($1, $2, $3)`,
+          [orderId, employeeRes.rows[0]["id_Сотрудника"], role]
+        );
+      }
+    }
 
     // Создаем запись в таблице Корзина
     const basketRes = await client.query(

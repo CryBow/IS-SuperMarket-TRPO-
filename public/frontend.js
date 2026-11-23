@@ -2,26 +2,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const checkoutBtn = document.getElementById("checkout-btn");
     if (checkoutBtn) {
         checkoutBtn.addEventListener("click", () => {
-            fetch("/checkout")
-                .then(response => response.text())
-                .then(html => {
-                    document.open();
-                    document.write(html);
-                    document.close();
-                });
+            window.location.href = "/checkout";
         });
     }
 
     const ordersBtn = document.getElementById("orders-btn");
     if (ordersBtn) {
         ordersBtn.addEventListener("click", () => {
-            fetch("/orders")
-                .then(response => response.text())
-                .then(html => {
-                    document.open();
-                    document.write(html);
-                    document.close();
-                });
+            window.location.href = "/orders";
         });
     }
 

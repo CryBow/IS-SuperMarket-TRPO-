@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Сборка заказа</title>
+    <link rel="stylesheet" href="/styles/order_collect.css">
+    <link rel="stylesheet" href="/styles/style.css">
+    <link rel="stylesheet" href="/styles/main_style.css">
+</head>
+
+<body>
+    <div id="header-placeholder"></div>
+    
+    <div class="container">
+        <h1 id="orderTitle">Текущая сборка заказа №</h1>
+        <div id="orderStatus" class="order-status"></div>
+        <div id="lockedNotice" class="locked-notice" hidden>
+            Заказ уже собран или недоступен для редактирования. Страница открыта только для просмотра.
+        </div>
+
+        <div id="customerCard" class="customer-card"></div>
+
+        <h2>Товары в заказе</h2>
+        <div id="orderItems" class="order-items"></div>
+        <button id="completeOrderBtn" class="complete-order" disabled>Заказ собран</button>
+        <p id="collectHint" class="collect-hint"></p>
+    </div>
+    <div class="container">
+        <h2>Добавить товар</h2>
+        <div class="catalog-search">
+            <input type="text" id="searchInput" placeholder="Поиск товара...">
+        </div>
+        <div id="productList" class="product-catalog"></div>
+        <button id="addProductsBtn" class="add-to-cart">Добавить товары в корзину</button>
+    </div>
+
+    <script src="order_collect.js"></script>
+    <script src="/loadLayout-employee.js"></script>
+    <script src="/frontend.js"></script>
+</body>
+
+</html>

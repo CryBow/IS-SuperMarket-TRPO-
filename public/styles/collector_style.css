@@ -1,0 +1,96 @@
+body {
+  font-family: Arial, sans-serif;
+  padding: 0px;
+  background-color: #f5f5f5;
+}
+.container {
+  padding: 20px;
+}
+h1 {
+  margin-bottom: 20px;
+  color: #394871;
+  text-align: center;
+}
+
+.order-card {
+  display: flex;
+  justify-content: space-between;
+  background-color: white;
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  border-left: 6px solid orange;
+  cursor: pointer;
+  transition: 0.3s;
+  align-items: center;
+}
+
+.order-card.collected {
+  background-color: #e0f7e9;
+  border-left: 6px solid #4caf50;
+}
+
+.order-card.cancelled {
+  background-color: #ffe0e0;
+  border-left: 6px solid #f44336;
+}
+
+.order-card:hover {
+  transform: scale(1.01);
+}
+
+.order-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.order-status {
+  position: relative;
+  padding-left: 15px;
+  min-width: 120px;
+  font-weight: bold;
+  border-left: 1px solid transparent;
+  text-align: left;
+  display: flex;
+  align-items: center;
+}
+
+/* Разделитель всегда на одном месте */
+.order-status::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10%;
+  bottom: 10%;
+  width: 3px;
+  background-color: transparent;
+  border-radius: 1px;
+}
+
+/* Цвет текста + разделителя по статусу */
+.order-status.status-green {
+  color: #4caf50;
+}
+
+.order-status.status-green::before {
+  background-color: #4caf50;
+}
+
+.order-status.status-red {
+  color: #f44336;
+}
+
+.order-status.status-red::before {
+  background-color: #f44336;
+}
+
+.order-status.status-orange {
+  color: orange;
+}
+
+.order-status.status-orange::before {
+  background-color: orange;
+}
+

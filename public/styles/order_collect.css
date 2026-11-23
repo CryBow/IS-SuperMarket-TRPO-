@@ -1,0 +1,305 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  background-color: #f9f9f9;
+  color: #333;
+}
+
+.container {
+  max-width: 1000px;
+  margin: 20px auto;
+  padding: 20px;
+  background-color: #fff;
+  border-radius: 12px;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center; /* центрируем по горизонтали */
+}
+
+h2 {
+  font-size: 28px;
+  margin-bottom: 20px;
+  color: #394871;
+}
+
+.customer-card,
+.order-items,
+.product-catalog {
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 30px;
+  background-color: #fafafa;
+}
+
+.customer-card {
+  background-color: #eef5ff;
+}
+
+/* Общие стили для карточек */
+.order-item,
+.catalog-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  background-color: white;
+  transition: background-color 0.3s;
+}
+
+.order-item.completed {
+  background-color: #e0ffe0;
+}
+
+.order-item.missing {
+  background-color: #ffe0e0;
+}
+
+/* Название */
+.item-name {
+  flex: 2;
+  font-weight: bold;
+}
+
+/* Количество */
+.item-qty {
+  flex: 0 0 80px;
+}
+
+.item-qty input[type="number"] {
+  width: 60px;
+  padding: 6px;
+  font-size: 14px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+
+/* Галочка и крестик */
+.item-status {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.mark-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Настоящий чекбокс, но невидимый: работает нативное переключение */
+.mark-toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.mark-toggle span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid #888;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #888;
+  font-size: 20px;
+  font-weight: bold;
+  line-height: 1;
+  pointer-events: none;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.mark-toggle:hover span {
+  border-color: #394871;
+}
+
+.mark-toggle.done input:checked + span {
+  border-color: #4CAF50;
+  background-color: #4CAF50;
+  color: #fff;
+}
+
+.mark-toggle.missing input:checked + span {
+  border-color: #f44336;
+  background-color: #f44336;
+  color: #fff;
+}
+
+.mark-toggle input:focus-visible + span {
+  box-shadow: 0 0 0 3px rgba(57, 72, 113, 0.3);
+}
+
+.mark-toggle input:disabled + span {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mark-toggle input:disabled {
+  cursor: not-allowed;
+}
+
+/* Каталог товаров: чекбокс в начале */
+.catalog-item input[type="checkbox"] {
+  margin-right: 10px;
+  transform: scale(1.2);
+}
+
+/* Цена */
+.item-price {
+  flex: 0 0 80px;
+  text-align: right;
+  color: #444;
+}
+
+/* Кнопки */
+button.complete-order {
+  background-color: #4CAF50;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  font-size: 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  margin-top: 10px;
+}
+
+button.complete-order:hover {
+  background-color: #388e3c;
+}
+
+button.add-to-cart {
+  background-color: #394871;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  font-size: 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  margin-top: 10px;
+}
+
+button.add-to-cart:hover {
+  background-color: #2c365f;
+}
+
+/* Кнопки сделаем блочными с авто шириной */
+button.complete-order,
+button.add-to-cart {
+  width: auto;
+  max-width: 100%;
+  display: inline-block;
+  margin-top: 10px;
+}
+
+.catalog-search {
+  margin-bottom: 15px;
+  width: 100%;
+}
+
+.catalog-search input {
+  width: 100%;
+  padding: 10px 15px;
+  font-size: 16px;
+  border: 1.5px solid #ccc;
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 0.3s;
+}
+
+.catalog-search input:focus {
+  border-color: #394871;
+  box-shadow: 0 0 5px rgba(57, 72, 113, 0.5);
+}
+
+h1#orderTitle,
+.container h2 {
+  text-align: center;
+  color: #394871; /* оставить цвет */
+  margin-bottom: 20px;
+}
+
+/* Статус заказа */
+.order-status {
+  font-size: 16px;
+  font-weight: bold;
+  color: #394871;
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+/* Подсказка под кнопкой завершения сборки */
+.collect-hint {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #b00020;
+  text-align: center;
+}
+
+.collect-hint.ready {
+  color: #2e7d32;
+}
+
+/* Баннер "только просмотр" */
+.locked-notice {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #fff3cd;
+  border: 1px solid #ffe08a;
+  color: #7a5d00;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Заблокированная страница (заказ уже собран) */
+.container.locked {
+  opacity: 0.65;
+}
+
+.container.locked input,
+.container.locked button {
+  cursor: not-allowed;
+}
+
+.container.locked .mark-toggle {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button.complete-order:disabled:hover {
+  background-color: #4CAF50;
+}
+
+.item-status input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

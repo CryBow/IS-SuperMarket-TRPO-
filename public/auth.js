@@ -24,13 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
           }
            alert('Вы успешно авторизовались!');
-           fetch("/profile")
-        .then(response => response.text())
-        .then(html => {
-            document.open();
-            document.write(html);
-            document.close();
-        });
+           window.location.href = '/profile';
         } catch (err) {
           console.error('Ошибка при авторизации:', err);
           alert('Ошибка при авторизации');
