@@ -55,6 +55,40 @@ h1 {
   justify-content: space-around;
 }
 
+/* Бейдж скидки в корзине */
+.cart-item .discount-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background-color: #e53935;
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 5px 12px;
+  border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+/* Цена со скидкой в корзине */
+.cart-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cart-price .old-price {
+  color: #999;
+  text-decoration: line-through;
+  font-size: 15px;
+}
+
+.cart-price .new-price {
+  color: #2e7d32;
+  font-weight: bold;
+  font-size: 20px;
+}
+
 #total-price {
   text-align: center;
   font-size: 1rem;

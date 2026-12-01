@@ -1,0 +1,284 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 20px;
+  background-color: #f8f8f8;
+    color: #394871;
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.stats-table {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: center;
+}
+
+.stats-card {
+  background-color: #fff;
+  padding: 20px;
+  border-radius: 10px;
+  flex: 1 1 400px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+table td, table th {
+  padding: 8px;
+  border: none;
+}
+
+.rating-result {
+	width: 265px;
+	margin: 0 auto;
+}
+
+.rating-result span {
+	padding: 0;
+	font-size: 32px;
+	margin: 0 3px;
+	line-height: 1;
+	color: lightgrey;
+	text-shadow: 1px 1px #bbb;
+}
+
+.rating-result span.active {
+	color: gold;
+	text-shadow: 1px 1px #c60;
+}
+.reviews-section {
+  width: 100%;
+  max-width: 100%;         /* Убери фиксированную ширину, если хочешь во всю строку */
+  padding: 10px 20px;
+  box-sizing: border-box;
+}
+
+.review-card {
+  background-color: #fff;
+  /* border-left: 4px solid #394871; */
+  border-radius: 8px;
+  margin-bottom: 15px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  cursor: pointer;
+  transition: background 0.2s;
+  padding: 15px;
+  width: 100%;   
+}
+
+.review-card.answered {
+  background-color: #f7f7f7;
+}
+
+.review-card:hover {
+  background-color: #f0f0f0;
+}
+
+.review-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s ease;
+}
+
+.review-body.open {
+  max-height: 500px; /* Достаточно для текста и textarea */
+}
+
+.review-body textarea {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.review-body button {
+  background-color: #394871;
+  color: white;
+  border: none;
+  padding: 8px 14px;
+  margin-top: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+.review-body button:hover {
+  background-color: #2e385a;
+}
+
+button {
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: none;
+  background-color: #394871;
+  color: white;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button:hover {
+  background-color: #2e385a;
+}
+
+.promotions-section input,
+.promotions-section select {
+  display: block;
+  margin: 8px 0;
+  padding: 10px;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+
+
+.promotions-section {
+  margin-top: 30px;
+}
+
+.promotions-section button {
+  background-color: #394871;
+  color: white;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  cursor: pointer;
+  border: none;
+  margin-top: 10px;
+  transition: 0.3s;
+}
+
+.promotions-section button:hover {
+  background-color: #2e385a;
+}
+#promotionsList {
+  margin-top: 15px;
+}
+
+.promo-card {
+  background: #fff;
+  padding: 10px;
+  /* border-left: 4px solid #394871; */
+  margin-bottom: 10px;
+  border-radius: 6px;
+}
+.form-card {
+  background-color: #fff;
+  padding: 20px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.05);
+  max-width: 500px;
+    margin: 0 auto 20px auto;
+}
+
+/* Заголовок карточки отзыва */
+.review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.review-header-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Статус модерации отзыва */
+.review-status {
+  font-size: 12px;
+  font-weight: bold;
+  padding: 3px 10px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.review-status.pending {
+  background-color: #fff3cd;
+  color: #7a5d00;
+}
+
+.review-status.published {
+  background-color: #e0f2e9;
+  color: #2e7d32;
+}
+
+.review-date {
+  font-size: 13px;
+  color: #777;
+  margin: 0 0 8px 0;
+}
+
+.review-text {
+  margin: 0 0 10px 0;
+}
+
+.review-answer {
+  background-color: #eef5ff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0;
+}
+
+/* Метки дат в форме акции */
+.promo-label {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #555;
+}
+
+/* Карточка акции */
+.promo-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.promo-status {
+  font-size: 12px;
+  font-weight: bold;
+  padding: 3px 10px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.promo-status.active {
+  background-color: #e0f2e9;
+  color: #2e7d32;
+}
+
+.promo-status.planned {
+  background-color: #eef5ff;
+  color: #394871;
+}
+
+.promo-status.finished {
+  background-color: #f0f0f0;
+  color: #777;
+}
+
+.promo-info {
+  margin-bottom: 4px;
+}
+
+.promo-dates {
+  font-size: 13px;
+  color: #777;
+}

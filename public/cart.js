@@ -2,10 +2,14 @@ window.addEventListener('DOMContentLoaded', async () => {
   const cartContainer = document.getElementById('cart-items');
   const totalPriceDiv = document.getElementById('total-price');
 
+  // Последняя загруженная корзина с актуальными ценами (с учётом акций)
+  let currentCart = [];
+
   async function loadCart() {
     try {
       const response = await fetch('/get-cart');
       const cart = await response.json();
+      currentCart = cart;
       console.log('Данные корзины:', cart);
 
       let total = 0;
@@ -19,19 +23,30 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
 
       cart.forEach(item => {
-        const itemTotal = item.price * item.quantity;
+        const price = Number(item.price);
+        const basePrice = Number(item.basePrice ?? item.price);
+        const discount = Number(item.discount) || 0;
+        const hasDiscount = discount > 0 && basePrice > price;
+
+        const itemTotal = price * item.quantity;
         total += itemTotal;
 
         const card = document.createElement('div');
         card.className = 'cart-item';
 
+        const priceHtml = hasDiscount
+          ? `<p class="cart-price">Цена: <span class="old-price">${basePrice.toFixed(2)} ₽</span>
+               <span class="new-price">${price.toFixed(2)} ₽</span></p>`
+          : `<p>Цена: ${price.toFixed(2)} ₽</p>`;
+
         card.innerHTML = `
+            ${hasDiscount ? `<div class="discount-badge">Скидка ${discount}%</div>` : ''}
             <img src="${item.image}" alt="${item.name}">
             <div class="info">
               <h2>${item.name}</h2>
-              <p>Цена: ${item.price} ₽</p>
+              ${priceHtml}
               <p>Количество: ${item.quantity}</p>
-              <p>Итого: ${item.price * item.quantity} ₽</p>
+              <p>Итого: ${itemTotal.toFixed(2)} ₽</p>
             </div>
             <button class="remove-btn" data-id="${item.id}">&times;</button>
           `;
@@ -59,13 +74,43 @@ window.addEventListener('DOMContentLoaded', async () => {
         cartContainer.appendChild(card);
       });
 
-      totalPriceDiv.innerHTML = `<h2>Общая стоимость: ${total} ₽</h2>`;
+      totalPriceDiv.innerHTML = `<h2>Общая стоимость: ${total.toFixed(2)} ₽</h2>`;
     } catch (err) {
       console.error('Ошибка при загрузке корзины:', err);
     }
   }
 
   loadCart();
+
+  // Оформление заказа: передаём корзину с актуальными ценами
+  const checkoutBtn = document.querySelector('.checkout-btn');
+  if (checkoutBtn) {
+    checkoutBtn.addEventListener('click', async () => {
+      console.log('Нажата кнопка Оформить заказ');
+
+      if (!currentCart || currentCart.length === 0) {
+        alert('Корзина пуста');
+        return;
+      }
+
+      try {
+        // Проверяем авторизацию через сессию
+        const response = await fetch('/api/check-auth');
+        const data = await response.json();
+
+        if (!data.authenticated) {
+          alert('Пожалуйста, авторизуйтесь');
+          window.location.href = '/login';
+          return;
+        }
+
+        localStorage.setItem('checkout_cart', JSON.stringify(currentCart));
+        window.location.href = '/checkout.html';
+      } catch (error) {
+        console.error('Ошибка при проверке авторизации:', error);
+      }
+    });
+  }
 });
 
 
@@ -75,44 +120,8 @@ function updateTotalPrice() {
     .then(cart => {
       let total = 0;
       cart.forEach(item => {
-        total += item.price * item.quantity;
+        total += Number(item.price) * item.quantity;
       });
-      document.getElementById('total-price').innerHTML = `<h2>Общая стоимость: ${total} ₽</h2>`;
+      document.getElementById('total-price').innerHTML = `<h2>Общая стоимость: ${total.toFixed(2)} ₽</h2>`;
     });
-}
-
-
-document.querySelector('.checkout-btn').addEventListener('click', () => {
-  console.log('Нажата кнопка Оформить заказ');
-
-  const cart = getCookie('cart');
-
-  console.log('cart:', cart);
-
-  if (!cart || JSON.parse(cart).length === 0) {
-    alert('Корзина пуста');
-    return;
-  }
-
-  // Проверяем авторизацию через сессию
-  fetch('/api/check-auth')
-    .then(response => response.json())
-    .then(data => {
-      if (!data.authenticated) {
-        alert('Пожалуйста, авторизуйтесь');
-        window.location.href = '/login';
-        return;
-      }
-      localStorage.setItem('checkout_cart', cart);
-      window.location.href = '/checkout.html';
-    })
-    .catch(error => {
-      console.error('Ошибка при проверке авторизации:', error);
-    });
-});
-
-// Вспомогательная функция чтения куки
-function getCookie(name) {
-  const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
-  return match ? decodeURIComponent(match[2]) : null;
 }

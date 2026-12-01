@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const productData = {
                 id: product.id_Товара,
                 name: product['Название_товара'],
-                price: product['Цена'],
+                price: Number(product['Цена_со_скидкой'] ?? product['Цена']),
                 image: product['Изображение'],
                 category: product['Категория']
             };
@@ -186,11 +186,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Получаем количество на складе из массива или 0, если больше 6 товаров
                 const stock = index < stockValues.length ? stockValues[index] : 0;
 
+                const basePrice = Number(product['Цена']);
+                const finalPrice = Number(product['Цена_со_скидкой'] ?? product['Цена']);
+                const discount = Number(product['Размер_скидки']) || 0;
+                const hasDiscount = discount > 0 && finalPrice < basePrice;
+
+                const priceBlock = hasDiscount
+                    ? `<div class="price-block">
+                         <span class="old-price">${basePrice.toFixed(2)} ₽</span>
+                         <span class="new-price">${finalPrice.toFixed(2)} ₽</span>
+                       </div>`
+                    : `<div class="price-block">
+                         <span class="new-price">${basePrice.toFixed(2)} ₽</span>
+                       </div>`;
+
                 card.innerHTML = `
+                    ${hasDiscount ? `<div class="discount-badge">Скидка ${discount}%</div>` : ''}
                     <img src="${product['Изображение']}" alt="${product['Название_товара']}">
                     <h3>${product['Название_товара']}</h3>
                     <p>${product['Категория']}</p>
-                    <p><strong>${product['Цена']} ₽</strong></p>
+                    ${priceBlock}
                     <p class="stock-info">На складе: ${stock > 0 ? stock : 'нет в наличии'}</p>
                 `;
 

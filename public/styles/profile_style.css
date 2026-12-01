@@ -163,6 +163,70 @@ textarea:focus {
     box-shadow: 0 0 10px rgba(0,0,0,0.1);
     cursor: pointer;
   }
+
+  .order-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .order-card-header .order-number {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  /* Статус заказа в овале */
+  .order-status-badge {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 5px 14px;
+    border-radius: 16px;
+    white-space: nowrap;
+  }
+
+  .order-status-badge.status-progress {
+    background-color: #fff3cd;
+    color: #8a6d00;
+  }
+
+  .order-status-badge.status-done {
+    background-color: #e0f2e9;
+    color: #2e7d32;
+  }
+
+  .order-status-badge.status-cancelled {
+    background-color: #fdecea;
+    color: #c62828;
+  }
+
+  /* Бейдж состояния отзыва в ленте заказов */
+  .review-badge {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 5px 12px;
+    border-radius: 14px;
+  }
+
+  .review-badge.review-needed {
+    background-color: #e3f2fd;
+    color: #1565c0;
+  }
+
+  .review-badge.review-pending {
+    background-color: #fff3cd;
+    color: #8a6d00;
+  }
+
+  .review-badge.review-published {
+    background-color: #e0f2e9;
+    color: #2e7d32;
+  }
   
   .order-card p {
     margin: 5px 0;
@@ -177,5 +241,89 @@ textarea:focus {
   #order-history h2 {
     text-align: center;
     color: #394871;
+  }
+
+  /* Мои отзывы */
+  #my-reviews {
+    margin-top: 40px;
+  }
+
+  #my-reviews h2 {
+    text-align: center;
+    color: #394871;
+  }
+
+  #my-reviews-list {
+    max-width: 500px;
+    margin: 0 auto;
+  }
+
+  .my-review-card {
+    background-color: #fff;
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    padding: 16px;
+    margin: 15px auto;
+    cursor: pointer;
+  }
+
+  .my-review-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .review-badge {
+    font-size: 12px;
+    font-weight: bold;
+    padding: 3px 10px;
+    border-radius: 12px;
+    white-space: nowrap;
+  }
+
+  .review-badge.pending {
+    background-color: #fff3cd;
+    color: #7a5d00;
+  }
+
+  .review-badge.published {
+    background-color: #e0f2e9;
+    color: #2e7d32;
+  }
+
+  .my-review-stars {
+    margin-bottom: 8px;
+  }
+
+  .review-star {
+    font-size: 22px;
+    color: lightgrey;
+  }
+
+  .review-star.filled {
+    color: gold;
+  }
+
+  .my-review-text {
+    margin: 0 0 10px 0;
+    color: #333;
+    background-color: #f7f9fc;
+    border: 1px solid #e0e6f0;
+    border-left: 4px solid #394871;
+    border-radius: 6px;
+    padding: 10px 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+  }
+
+  .my-review-answer {
+    background-color: #eef5ff;
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 14px;
+    color: #555;
   }
   

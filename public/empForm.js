@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       await fetch('/logout');
-      window.location.href = '/employeeLogin';
+      window.location.href = '/login';
     });
   }
 });

@@ -49,6 +49,33 @@ pool.connect()
     .then(() => console.log('Connected to PostgreSQL database'))
     .catch(err => console.error('Error connecting to PostgreSQL database', err));
 
+// Цена товара с учётом действующей акции.
+// Принимает алиас таблицы "Товар" в запросе (по умолчанию t).
+function discountedPriceSql(alias = 't') {
+  return `COALESCE((
+    SELECT ROUND(${alias}."Цена" * (1 - a."Размер_скидки" / 100.0), 2)
+    FROM "Акции" a
+    WHERE a."id_Товара" = ${alias}."id_Товара"
+      AND a."Дата_начала" <= NOW()
+      AND a."Дата_конца" >= NOW()
+    ORDER BY a."Размер_скидки" DESC
+    LIMIT 1
+  ), ${alias}."Цена")`;
+}
+
+// Размер действующей скидки в процентах (0, если акции нет)
+function discountPercentSql(alias = 't') {
+  return `COALESCE((
+    SELECT a."Размер_скидки"
+    FROM "Акции" a
+    WHERE a."id_Товара" = ${alias}."id_Товара"
+      AND a."Дата_начала" <= NOW()
+      AND a."Дата_конца" >= NOW()
+    ORDER BY a."Размер_скидки" DESC
+    LIMIT 1
+  ), 0)`;
+}
+
 
 
 
@@ -129,7 +156,10 @@ app.get('/api/profile-orders', async (req, res) => {
         z."Дата_создания", 
         z."Статус_заказа", 
         z."Стоимость_заказа",
-        COALESCE(SUM(ct."Количество"), 0) AS total_items
+        COALESCE(SUM(ct."Количество"), 0) AS total_items,
+        (SELECT COUNT(*) FROM "Отзывы" o WHERE o."id_Заказа" = z."id_Заказа") AS review_count,
+        COALESCE((SELECT (o."Ответ_администратора" IS NOT NULL)
+           FROM "Отзывы" o WHERE o."id_Заказа" = z."id_Заказа" LIMIT 1), false) AS review_answered
       FROM "Заказы" z
       LEFT JOIN "Корзина" k ON k."id_Заказа" = z."id_Заказа"
       LEFT JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
@@ -139,10 +169,39 @@ app.get('/api/profile-orders', async (req, res) => {
     `;
     
     const result = await pool.query(ordersQuery, [userId]);
-    console.log('История заказов для пользователя:', result.rows);
     res.json(result.rows);
   } catch (err) {
     console.error('Ошибка при получении заказов:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+app.get('/api/my-reviews', async (req, res) => {
+  if (!req.session.user) {
+    return res.status(401).json({ error: 'Покупатель не авторизован' });
+  }
+
+  try {
+    const result = await pool.query(`
+      SELECT o."id_Отзыва" AS id,
+             o."id_Заказа" AS "orderId",
+             o."Текст_отзыва" AS "текст",
+             o."Оценка" AS "оценка",
+             o."Ответ_администратора" AS "ответ",
+             o."Дата_оставления" AS "дата",
+             CASE
+               WHEN o."Ответ_администратора" IS NULL THEN 'На проверке'
+               ELSE 'Опубликован'
+             END AS status
+      FROM "Отзывы" o
+      JOIN "Заказы" z ON z."id_Заказа" = o."id_Заказа"
+      WHERE z."id_Покупателя" = $1
+      ORDER BY o."Дата_оставления" DESC
+    `, [req.session.user.id_Покупателя]);
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Ошибка при получении отзывов покупателя:', err);
     res.status(500).json({ error: 'Ошибка сервера' });
   }
 });
@@ -258,9 +317,9 @@ app.get('/order-details/:id', async (req, res) => {
         COALESCE(z."Адрес_доставки", u."Адрес_доставки") AS "Адрес_доставки"
       FROM "Заказы" z
       JOIN "Покупатель" u ON u."id_Покупателя" = z."id_Покупателя"
-      WHERE z."id_Заказа" = $1
+      WHERE z."id_Заказа" = $1 AND z."id_Покупателя" = $2
     `;
-    const orderRes = await pool.query(orderQuery, [orderId]);
+    const orderRes = await pool.query(orderQuery, [orderId, req.session.user.id_Покупателя]);
     if (orderRes.rows.length === 0) {
       return res.status(404).send('Заказ не найден');
     }
@@ -329,19 +388,53 @@ app.get('/order-details/:id', async (req, res) => {
 
 // POST /submit-review — сохраняем новый отзыв
 app.post('/submit-review', async (req, res) => {
+  if (!req.session.user) {
+    return res.status(401).send('Покупатель не авторизован');
+  }
+
   const { orderId, rating, reviewText } = req.body;
-  if (!orderId || !rating || !reviewText) {
+  const ratingValue = Number(rating);
+  const text = (reviewText || '').trim();
+
+  if (!orderId || !text) {
     return res.status(400).send('Неполные данные для отзыва');
+  }
+  if (!Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) {
+    return res.status(400).send('Оценка должна быть от 1 до 5');
   }
 
   try {
-    // Вставка нового отзыва
-    const insertQuery = `
-      INSERT INTO "Отзывы" ("Текст_отзыва", "Оценка", "id_Заказа")
-      VALUES ($1, $2, $3)
-    `;
-    await pool.query(insertQuery, [reviewText, rating, orderId]);
-    // После сохранения возвращаемся на страницу деталей заказа
+    // Отзыв можно оставить только за свой заказ в статусе "Доставлен" или "Отменён"
+    const orderRes = await pool.query(
+      `SELECT "Статус_заказа" FROM "Заказы"
+       WHERE "id_Заказа" = $1 AND "id_Покупателя" = $2`,
+      [orderId, req.session.user.id_Покупателя]
+    );
+
+    if (orderRes.rowCount === 0) {
+      return res.status(404).send('Заказ не найден');
+    }
+
+    const status = orderRes.rows[0]["Статус_заказа"];
+    if (!['Доставлен', 'Отменён'].includes(status)) {
+      return res.status(409).send('Отзыв можно оставить только после завершения заказа');
+    }
+
+    const existingRes = await pool.query(
+      'SELECT 1 FROM "Отзывы" WHERE "id_Заказа" = $1',
+      [orderId]
+    );
+    if (existingRes.rowCount > 0) {
+      return res.status(409).send('Отзыв по этому заказу уже оставлен');
+    }
+
+    // Новый отзыв сохраняется без ответа администратора, то есть "На проверке"
+    await pool.query(
+      `INSERT INTO "Отзывы" ("Текст_отзыва", "Оценка", "id_Заказа")
+       VALUES ($1, $2, $3)`,
+      [text, ratingValue, orderId]
+    );
+
     res.redirect(`/order-details/${orderId}`);
   } catch (err) {
     console.error('Ошибка при сохранении отзыва:', err);
@@ -674,25 +767,146 @@ app.get('/api/collector/order/:id/items', async (req, res) => {
   }
 });
 
-// Завершить заказ (только если он еще не собран)
+// Завершить заказ: применяем изменения состава и ставим статус "Собран"
 app.post('/api/collector/order/:id/complete', async (req, res) => {
-  try {
-    const result = await pool.query(
-      `UPDATE "Заказы"
-       SET "Статус_заказа" = 'Собран'
-       WHERE "id_Заказа" = $1
-         AND "Статус_заказа" IN ('Оформлен', 'В сборке')`,
-      [req.params.id]
-    );
+  const orderId = req.params.id;
+  const items = Array.isArray(req.body.items) ? req.body.items : null;
 
-    if (result.rowCount === 0) {
-      return res.status(409).send('Заказ уже собран или недоступен для изменения');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const orderRes = await client.query(
+      `SELECT "id_Заказа", "Статус_заказа", "Стоимость_заказа",
+              "Оплачено_баллами", "Оплачено_картой", "id_Покупателя"
+       FROM "Заказы"
+       WHERE "id_Заказа" = $1 FOR UPDATE`,
+      [orderId]
+    );
+    if (orderRes.rowCount === 0) {
+      const e = new Error('Заказ не найден');
+      e.status = 404;
+      throw e;
+    }
+    if (!['Оформлен', 'В сборке'].includes(orderRes.rows[0]["Статус_заказа"])) {
+      const e = new Error('Заказ уже собран или недоступен для изменения');
+      e.status = 409;
+      throw e;
     }
 
+    const order = orderRes.rows[0];
+
+    const basketRes = await client.query(
+      'SELECT "id_Корзины" FROM "Корзина" WHERE "id_Заказа" = $1',
+      [orderId]
+    );
+    const basketId = basketRes.rows[0]?.["id_Корзины"];
+
+    // Применяем то, что сборщик отметил на странице: чего нет - удаляем, количество - обновляем
+    if (items && basketId) {
+      for (const item of items) {
+        const productId = Number(item.id);
+        const quantity = Number(item.quantity);
+
+        if (!Number.isInteger(productId)) continue;
+
+        if (item.status === 'missing' || !Number.isFinite(quantity) || quantity <= 0) {
+          await client.query(
+            'DELETE FROM "Корзина_Товар" WHERE "id_Корзины" = $1 AND "id_Товара" = $2',
+            [basketId, productId]
+          );
+        } else {
+          await client.query(
+            `UPDATE "Корзина_Товар" SET "Количество" = $1
+             WHERE "id_Корзины" = $2 AND "id_Товара" = $3`,
+            [Math.floor(quantity), basketId, productId]
+          );
+        }
+      }
+
+      // Пересчитываем стоимость заказа по фактически собранным товарам (с учётом акций)
+      const totalRes = await client.query(
+        `SELECT COALESCE(SUM(${discountedPriceSql('t')} * ct."Количество"), 0) AS total
+         FROM "Корзина_Товар" ct
+         JOIN "Товар" t ON t."id_Товара" = ct."id_Товара"
+         WHERE ct."id_Корзины" = $1`,
+        [basketId]
+      );
+      const newTotal = Math.round((Number(totalRes.rows[0].total) || 0) * 100) / 100;
+
+      await client.query(
+        'UPDATE "Корзина" SET "Общая_сумма" = $1 WHERE "id_Корзины" = $2',
+        [newTotal, basketId]
+      );
+
+      // Пересчитываем списанные бонусы и деньги от новой суммы заказа
+      const buyerRes = await client.query(
+        'SELECT "Баланс", "Баланс_баллов" FROM "Покупатель" WHERE "id_Покупателя" = $1 FOR UPDATE',
+        [order["id_Покупателя"]]
+      );
+      if (buyerRes.rowCount === 0) {
+        const e = new Error('Покупатель не найден');
+        e.status = 404;
+        throw e;
+      }
+
+      const buyerBalance = Number(buyerRes.rows[0]["Баланс"]) || 0;
+
+      let originalBonus = Number(order["Оплачено_баллами"]) || 0;
+      let originalMoney = Number(order["Оплачено_картой"]) || 0;
+      const originalCost = Number(order["Стоимость_заказа"]) || 0;
+
+      // Старые заказы без разбивки оплаты: считаем, что остаток оплачен с баланса
+      if (originalBonus === 0 && originalMoney === 0 && originalCost > 0) {
+        originalMoney = originalCost;
+      }
+
+      // Бонусов не больше, чем было списано, и не больше 50% новой суммы
+      const newBonus = Math.min(originalBonus, Math.floor(newTotal / 2), newTotal);
+      const newMoney = Math.round((newTotal - newBonus) * 100) / 100;
+      const moneyDelta = Math.round((newMoney - originalMoney) * 100) / 100;
+      const bonusDelta = newBonus - originalBonus;
+
+      if (moneyDelta > 0 && buyerBalance < moneyDelta) {
+        const e = new Error(
+          `Недостаточно средств на балансе для доплаты ${moneyDelta.toFixed(2)} ₽`
+        );
+        e.status = 409;
+        throw e;
+      }
+
+      // Отрицательная дельта возвращает деньги и бонусы покупателю
+      await client.query(
+        `UPDATE "Покупатель"
+         SET "Баланс" = "Баланс" - $1,
+             "Баланс_баллов" = "Баланс_баллов" - $2
+         WHERE "id_Покупателя" = $3`,
+        [moneyDelta, bonusDelta, order["id_Покупателя"]]
+      );
+
+      await client.query(
+        `UPDATE "Заказы"
+         SET "Стоимость_заказа" = $1,
+             "Оплачено_баллами" = $2,
+             "Оплачено_картой" = $3
+         WHERE "id_Заказа" = $4`,
+        [newTotal, newBonus, newMoney, orderId]
+      );
+    }
+
+    await client.query(
+      `UPDATE "Заказы" SET "Статус_заказа" = 'Собран' WHERE "id_Заказа" = $1`,
+      [orderId]
+    );
+
+    await client.query('COMMIT');
     res.sendStatus(200);
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('Ошибка завершения сборки заказа:', err);
-    res.status(500).send('Ошибка сервера');
+    res.status(err.status || 500).send(err.status ? err.message : 'Ошибка сервера');
+  } finally {
+    client.release();
   }
 });
 
@@ -824,26 +1038,29 @@ app.get('/api/products', async (req, res) => {
   const { search, sort, category } = req.query;
   console.log('Получены параметры фильтров с клиента:', { search, sort, category });
 
-  let query = 'SELECT * FROM Товар WHERE 1=1';
+  let query = `SELECT t.*,
+    ${discountedPriceSql('t')} AS "Цена_со_скидкой",
+    ${discountPercentSql('t')} AS "Размер_скидки"
+    FROM "Товар" t WHERE 1=1`;
   const params = [];
 
   // Фильтрация по названию товара
   if (search && search !== '') {
     params.push(`%${search}%`);
-    query += ` AND "Название_товара" ILIKE $${params.length}`;
+    query += ` AND t."Название_товара" ILIKE $${params.length}`;
   }
 
   // Фильтрация по категории
   if (category && category !== 'Не выбрано' && category !== '') {
     params.push(category);
-    query += ` AND "Категория" = $${params.length}`;
+    query += ` AND t."Категория" = $${params.length}`;
   }
 
-  // Сортировка по цене
+  // Сортировка по итоговой цене (с учётом скидки)
   if (sort === 'price-asc') {
-    query += ' ORDER BY "Цена" ASC';
+    query += ' ORDER BY "Цена_со_скидкой" ASC';
   } else if (sort === 'price-desc') {
-    query += ' ORDER BY "Цена" DESC';
+    query += ' ORDER BY "Цена_со_скидкой" DESC';
   }
 
   try {
@@ -901,16 +1118,65 @@ app.post('/update-cart', (req, res) => {
   res.json({ success: true });
 });
 
+// Обогащает позиции корзины актуальными ценами из БД (с учётом действующих акций)
+async function enrichCartWithPrices(cart) {
+  if (!Array.isArray(cart) || cart.length === 0) return [];
+
+  const ids = cart
+    .map(item => Number(item.id))
+    .filter(id => Number.isInteger(id));
+
+  if (ids.length === 0) return cart;
+
+  const result = await pool.query(
+    `SELECT t."id_Товара" AS id,
+            t."Название_товара" AS name,
+            t."Изображение" AS image,
+            t."Цена" AS "basePrice",
+            ${discountedPriceSql('t')} AS price,
+            ${discountPercentSql('t')} AS discount
+     FROM "Товар" t
+     WHERE t."id_Товара" = ANY($1::int[])`,
+    [ids]
+  );
+
+  const byId = new Map(result.rows.map(row => [Number(row.id), row]));
+
+  return cart.map(item => {
+    const fresh = byId.get(Number(item.id));
+    if (!fresh) return item;
+
+    return {
+      id: Number(item.id),
+      name: fresh.name || item.name,
+      image: fresh.image || item.image,
+      quantity: Number(item.quantity) || 1,
+      price: Number(fresh.price),
+      basePrice: Number(fresh.basePrice),
+      discount: Number(fresh.discount) || 0
+    };
+  });
+}
+
 // API для получения корзины
-app.get('/get-cart', (req, res) => {
+app.get('/get-cart', async (req, res) => {
   const cart = req.cookies.cart ? JSON.parse(req.cookies.cart) : [];
-  console.log('Текущая корзина из cookies:', cart); // Логируем корзину
-  res.send(cart);
+  try {
+    res.send(await enrichCartWithPrices(cart));
+  } catch (err) {
+    console.error('Ошибка при получении корзины:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
 });
-app.get('/get-checkout', (req, res) => {
+
+app.get('/get-checkout', async (req, res) => {
   const checkout = req.cookies.cart ? JSON.parse(req.cookies.cart) : [];
-  console.log('Текущая корзина из cookies:', checkout); // Логируем корзину
-  res.send(checkout);
+  try {
+    res.send(await enrichCartWithPrices(checkout));
+  } catch (err) {
+    console.error('Ошибка при получении корзины для оформления:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
 });
 // API для удаления товара из корзины
 app.post('/remove-from-cart', (req, res) => {
@@ -938,14 +1204,13 @@ app.get('/product/:id', (req, res) => {
 
   const query = `
     SELECT 
-      Товар.*, 
-      Единицы_Измерения.Название AS Единицы_измерения
-    FROM 
-      Товар
-    JOIN 
-      Единицы_Измерения ON Товар.ID_Единицы_Измерения = Единицы_Измерения.ID_Единицы_Измерения
-    WHERE 
-      Товар.ID_Товара = $1
+      t.*, 
+      u."Название" AS "Единицы_измерения",
+      ${discountedPriceSql('t')} AS "Цена_со_скидкой",
+      ${discountPercentSql('t')} AS "Размер_скидки"
+    FROM "Товар" t
+    JOIN "Единицы_Измерения" u ON t."id_Единицы_Измерения" = u."id_Единицы_Измерения"
+    WHERE t."id_Товара" = $1
   `;
 
   pool.query(query, [productId], (err, result) => {
@@ -1001,7 +1266,8 @@ app.post('/create-order', async (req, res) => {
     const ids = [...quantities.keys()];
 
     const goodsRes = await client.query(
-      `SELECT "id_Товара", "Цена" FROM "Товар" WHERE "id_Товара" = ANY($1::int[])`,
+      `SELECT t."id_Товара", t."Цена", ${discountedPriceSql('t')} AS "Цена_со_скидкой"
+       FROM "Товар" t WHERE t."id_Товара" = ANY($1::int[])`,
       [ids]
     );
     if (goodsRes.rowCount !== ids.length) {
@@ -1013,10 +1279,12 @@ app.post('/create-order', async (req, res) => {
     let total = 0;
     const positions = goodsRes.rows.map(g => {
       const qty = quantities.get(Number(g["id_Товара"]));
-      const price = Number(g["Цена"]);
+      // Цена с учётом действующей акции на момент оформления
+      const price = Number(g["Цена_со_скидкой"]);
       total += price * qty;
       return { id: Number(g["id_Товара"]), qty };
     });
+    total = Math.round(total * 100) / 100;
 
     // Блокируем покупателя, чтобы два заказа не списали одно и то же
     const userRes = await client.query(
@@ -1157,14 +1425,184 @@ app.get('/api/check-auth', (req, res) => {
 });
 
 
-//Акции
+// ===== Администратор =====
+
+// Названия товаров для выпадающего списка в форме акции
+app.get('/api/products/names', async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT "id_Товара" AS id, "Название_товара" AS name FROM "Товар" ORDER BY "Название_товара"'
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Ошибка получения названий товаров:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+// Доступ к админским API только для роли "Администратор"
+app.use('/api/admin', async (req, res, next) => {
+  const employeeId = req.session.employeeId;
+  if (!employeeId) {
+    return res.status(401).json({ error: 'Не авторизован' });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT 1
+       FROM "Сотрудник_Роли" sr
+       JOIN "Роли_Сотрудников" r ON r."id_Роли" = sr."id_Роли"
+       WHERE sr."id_Сотрудника" = $1 AND r."Название" = 'Администратор'`,
+      [employeeId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(403).json({ error: 'Нет прав администратора' });
+    }
+
+    next();
+  } catch (err) {
+    console.error('Ошибка проверки прав администратора:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+// Список отзывов с ответами администратора
+app.get('/api/admin/reviews', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT o."id_Отзыва" AS id,
+             o."Текст_отзыва" AS "текст",
+             o."Оценка" AS "оценка",
+             o."Ответ_администратора" AS "ответ",
+             o."Дата_оставления" AS "дата",
+             o."id_Заказа" AS "orderId"
+      FROM "Отзывы" o
+      ORDER BY o."Дата_оставления" DESC
+    `);
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Ошибка получения отзывов:', err);
+    res.status(500).send('Ошибка получения отзывов');
+  }
+});
+
+// Ответ администратора на отзыв
+app.post('/api/admin/reviews/:id', async (req, res) => {
+  const { id } = req.params;
+  const ответ = (req.body.ответ || '').trim();
+
+  if (!ответ) {
+    return res.status(400).send('Пустой ответ');
+  }
+
+  try {
+    const result = await pool.query(
+      'UPDATE "Отзывы" SET "Ответ_администратора" = $1 WHERE "id_Отзыва" = $2',
+      [ответ, id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).send('Отзыв не найден');
+    }
+
+    res.sendStatus(200);
+  } catch (err) {
+    console.error('Ошибка добавления ответа:', err);
+    res.status(500).send('Ошибка при добавлении ответа');
+  }
+});
+
+// Список всех акций со статусом
+app.get('/api/admin/promotions', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT a."id_Акции" AS id,
+             a."Название" AS title,
+             t."Название_товара" AS product,
+             a."Размер_скидки" AS discount,
+             a."Дата_начала" AS start,
+             a."Дата_конца" AS end,
+             CASE
+               WHEN NOW() < a."Дата_начала" THEN 'Запланирована'
+               WHEN NOW() > a."Дата_конца" THEN 'Завершена'
+               ELSE 'Активна'
+             END AS status
+      FROM "Акции" a
+      JOIN "Товар" t ON t."id_Товара" = a."id_Товара"
+      ORDER BY a."Дата_начала" DESC
+    `);
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Ошибка получения акций:', err);
+    res.status(500).send('Ошибка получения акций');
+  }
+});
+
+// Создание акции
+app.post('/api/admin/promotions', async (req, res) => {
+  const { title, productId, discount, startDate, endDate } = req.body;
+
+  // Даты из поля datetime-local приходят без часового пояса ("2026-12-01T18:00").
+  // Сохраняем их как есть, чтобы сравнение с NOW() не сдвигалось на разницу зон.
+  const toLocalTimestamp = (value) => {
+    if (!value) return null;
+    const normalized = String(value).trim().replace('T', ' ');
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(normalized)) return null;
+    return normalized.length === 16 ? `${normalized}:00` : normalized;
+  };
+
+  const start = toLocalTimestamp(startDate);
+  const end = toLocalTimestamp(endDate);
+  const discountValue = Number(discount);
+
+  if (!title || !String(title).trim()) {
+    return res.status(400).send('Укажите название акции');
+  }
+  if (!Number.isInteger(discountValue) || discountValue < 1 || discountValue > 99) {
+    return res.status(400).send('Размер скидки должен быть от 1 до 99%');
+  }
+  if (!start || !end) {
+    return res.status(400).send('Некорректные даты акции');
+  }
+  if (end <= start) {
+    return res.status(400).send('Дата окончания должна быть позже даты начала');
+  }
+
+  try {
+    const productRes = await pool.query(
+      'SELECT 1 FROM "Товар" WHERE "id_Товара" = $1',
+      [productId]
+    );
+    if (productRes.rowCount === 0) {
+      return res.status(400).send('Товар не найден');
+    }
+
+    await pool.query(
+      `INSERT INTO "Акции" ("Название", "Дата_начала", "Дата_конца", "Размер_скидки", "id_Товара")
+       VALUES ($1, $2, $3, $4, $5)`,
+      [String(title).trim(), start, end, discountValue, productId]
+    );
+
+    res.sendStatus(201);
+  } catch (err) {
+    console.error('Ошибка создания акции:', err);
+    res.status(500).send('Ошибка создания акции');
+  }
+});
+
+
+//Акции на главной странице: только действующие сейчас
 app.get('/api/discount-products', async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT t.id_Товара, t.Название_товара, t.Цена, t.Изображение, t.Категория, a.Размер_скидки
-      FROM Акции a
-      JOIN Товар t ON a.id_Товара = t.id_Товара
-      WHERE a.Дата_начала <= NOW() AND a.Дата_конца >= NOW()
+      SELECT DISTINCT ON (t."id_Товара")
+             t."id_Товара", t."Название_товара", t."Цена", t."Изображение",
+             t."Категория", a."Размер_скидки"
+      FROM "Акции" a
+      JOIN "Товар" t ON t."id_Товара" = a."id_Товара"
+      WHERE a."Дата_начала" <= NOW() AND a."Дата_конца" >= NOW()
+      ORDER BY t."id_Товара", a."Размер_скидки" DESC
     `);
     
     res.json(result.rows);

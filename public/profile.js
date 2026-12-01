@@ -107,8 +107,34 @@ window.addEventListener('DOMContentLoaded', async () => {
       });
     }
     loadOrders();
+    loadMyReviews();
 });
 
+
+// Цвет статуса заказа: жёлтый в работе, зелёный доставлен, красный отменён
+function orderStatusClass(status) {
+  if (status === 'Доставлен') return 'status-done';
+  if (status === 'Отменён') return 'status-cancelled';
+  return 'status-progress';
+}
+
+// Бейдж состояния отзыва в ленте заказов
+function reviewBadge(order) {
+  const hasReview = Number(order.review_count) > 0;
+  const finished = order.Статус_заказа === 'Доставлен' || order.Статус_заказа === 'Отменён';
+
+  if (!finished) return '';
+
+  if (!hasReview) {
+    return '<span class="review-badge review-needed">Оставьте отзыв</span>';
+  }
+
+  if (!order.review_answered) {
+    return '<span class="review-badge review-pending">Отзыв на рассмотрении</span>';
+  }
+
+  return '<span class="review-badge review-published">Отзыв опубликован</span>';
+}
 
 // Функция загрузки истории заказов
 async function loadOrders() {
@@ -130,11 +156,14 @@ async function loadOrders() {
           const orderCard = document.createElement('div');
           orderCard.className = 'order-card';
           orderCard.innerHTML = `
-            <p><strong>Номер заказа:</strong> ${order.id_Заказа}</p>
+            <div class="order-card-header">
+              <p class="order-number"><strong>Заказ №${order.id_Заказа}</strong></p>
+              <span class="order-status-badge ${orderStatusClass(order.Статус_заказа)}">${order.Статус_заказа}</span>
+            </div>
             <p><strong>Дата создания:</strong> ${new Date(order.Дата_создания).toLocaleString()}</p>
-            <p><strong>Статус:</strong> ${order.Статус_заказа}</p>
-            <p><strong>Сумма:</strong> ${order.Стоимость_заказа} ₽</p>
+            <p><strong>Сумма:</strong> ${Number(order.Стоимость_заказа).toFixed(2)} ₽</p>
             <p><strong>Количество позиций:</strong> ${order.total_items}</p>
+            ${reviewBadge(order)}
           `;
 
           orderCard.addEventListener('click', () => {
@@ -148,5 +177,61 @@ async function loadOrders() {
       console.error('Ошибка загрузки истории заказов:', err);
     }
   }
+
+// Функция загрузки отзывов покупателя
+async function loadMyReviews() {
+  const container = document.getElementById('my-reviews-list');
+  if (!container) return;
+
+  try {
+    const res = await fetch('/api/my-reviews');
+    if (!res.ok) {
+      container.innerHTML = '<p>Не удалось загрузить отзывы.</p>';
+      return;
+    }
+
+    const reviews = await res.json();
+    container.innerHTML = '';
+
+    if (reviews.length === 0) {
+      container.innerHTML = '<p>Вы пока не оставляли отзывов.</p>';
+      return;
+    }
+
+    reviews.forEach(r => {
+      const card = document.createElement('div');
+      card.className = 'my-review-card';
+
+      const stars = [1, 2, 3, 4, 5]
+        .map(i => `<span class="review-star ${i <= r.оценка ? 'filled' : ''}">${i <= r.оценка ? '★' : '☆'}</span>`)
+        .join('');
+
+      const statusClass = r.status === 'Опубликован' ? 'published' : 'pending';
+
+      card.innerHTML = `
+        <div class="my-review-header">
+          <strong>Заказ №${r.orderId}</strong>
+          <span class="review-badge ${statusClass}">${r.status}</span>
+        </div>
+        <div class="my-review-stars">${stars}</div>
+        <p class="my-review-text">${r.текст}</p>
+        <div class="my-review-answer">
+          ${r.ответ
+            ? `<strong>Ответ администратора:</strong> ${r.ответ}`
+            : 'Администратор пока не ответил.'}
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        window.location.href = `/order-details/${r.orderId}`;
+      });
+
+      container.appendChild(card);
+    });
+  } catch (err) {
+    console.error('Ошибка загрузки отзывов:', err);
+    container.innerHTML = '<p>Ошибка загрузки отзывов.</p>';
+  }
+}
 
   

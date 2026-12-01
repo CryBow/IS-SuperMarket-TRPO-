@@ -38,7 +38,7 @@
           <%= parseFloat(order.total).toFixed(2) %> ₽
         </p>
         <p><strong>Статус заказа:</strong>
-          <%= order.status %>
+          <span class="order-status-badge <%= order.status === 'Доставлен' ? 'status-done' : (order.status === 'Отменён' ? 'status-cancelled' : 'status-progress') %>"><%= order.status %></span>
         </p>
         <p><strong>Адрес доставки:</strong>
           <%= order.address %>
@@ -69,6 +69,13 @@
           <!-- Если отзыв уже есть -->
           <div class="review-card existing">
             <h2>Ваш отзыв</h2>
+            <div class="review-status-line">
+              <% if (order.review.Ответ_администратора) { %>
+                <span class="review-badge published">Опубликован</span>
+                <% } else { %>
+                  <span class="review-badge pending">На проверке</span>
+                  <% } %>
+            </div>
             <div class="rating-display">
               <% for (let i=1; i <=5; i++) { %>
                 <% if (i <=order.review.Оценка) { %>

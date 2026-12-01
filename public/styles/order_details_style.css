@@ -215,6 +215,38 @@ h1 {
   font-size: 16px;
   color: #333;
   margin-bottom: 20px;
+  background-color: #f7f9fc;
+  border: 1px solid #e0e6f0;
+  border-left: 4px solid #394871;
+  border-radius: 6px;
+  padding: 12px 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+/* Статус заказа в овале */
+.order-status-badge {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 5px 14px;
+  border-radius: 16px;
+  white-space: nowrap;
+}
+
+.order-status-badge.status-progress {
+  background-color: #fff3cd;
+  color: #8a6d00;
+}
+
+.order-status-badge.status-done {
+  background-color: #e0f2e9;
+  color: #2e7d32;
+}
+
+.order-status-badge.status-cancelled {
+  background-color: #fdecea;
+  color: #c62828;
 }
 
 /* Текст ответа администратора */
@@ -224,6 +256,30 @@ h1 {
   background-color: #eef5f9;
   padding: 10px;
   border-radius: 4px;
+}
+
+/* Статус модерации отзыва */
+.review-status-line {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.review-badge {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 4px 12px;
+  border-radius: 12px;
+}
+
+.review-badge.pending {
+  background-color: #fff3cd;
+  color: #7a5d00;
+}
+
+.review-badge.published {
+  background-color: #e0f2e9;
+  color: #2e7d32;
 }
 
 /* Кнопка «Назад» (если нужна) */

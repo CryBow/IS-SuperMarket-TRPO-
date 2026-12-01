@@ -32,11 +32,13 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   const collectorBtn = document.getElementById('collector-page-btn');
   const courierBtn = document.getElementById('courier-page-btn');
+  const adminBtn = document.getElementById('admin-btn');
   const profileBtn = document.getElementById('employeeForm');
 
-  // Курьеру не показываем сборку, сборщику - доставку
+  // Курьеру не показываем сборку, сборщику - доставку, остальным - админку
   if (collectorBtn && !roles.includes('Сборщик')) collectorBtn.style.display = 'none';
   if (courierBtn && !roles.includes('Курьер')) courierBtn.style.display = 'none';
+  if (adminBtn && !roles.includes('Администратор')) adminBtn.style.display = 'none';
 
   // Профиль всегда последний в панели
   if (profileBtn && profileBtn.parentElement) {
@@ -61,6 +63,13 @@ window.addEventListener("DOMContentLoaded", async () => {
       handler: () => {
         if (roles.includes('Курьер')) window.location.href = '/courier.html';
         else alert('У вас нет доступа к разделу "Доставка"');
+      }
+    },
+    {
+      id: 'admin-btn',
+      handler: () => {
+        if (roles.includes('Администратор')) window.location.href = '/admin.html';
+        else alert('У вас нет доступа к панели администратора');
       }
     },
   ];
