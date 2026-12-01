@@ -17,18 +17,30 @@ window.addEventListener('DOMContentLoaded', async () => {
       cartContainer.innerHTML = '<p>Корзина пуста.</p>';
     } else {
       cart.forEach(item => {
-        const itemTotal = item.price * item.quantity;
+        const price = Number(item.price);
+        const basePrice = Number(item.basePrice ?? item.price);
+        const discount = Number(item.discount) || 0;
+        const hasDiscount = discount > 0 && basePrice > price;
+
+        const itemTotal = price * item.quantity;
         total += itemTotal;
-  
+
         const card = document.createElement('div');
         card.className = 'checkout-item';
+
+        const priceHtml = hasDiscount
+          ? `<p class="cart-price">Цена: <span class="old-price">${basePrice.toFixed(2)} ₽</span>
+               <span class="new-price">${price.toFixed(2)} ₽</span></p>`
+          : `<p>Цена: ${price.toFixed(2)} ₽</p>`;
+
         card.innerHTML = `
+          ${hasDiscount ? `<div class="discount-badge">Скидка ${discount}%</div>` : ''}
           <img src="${item.image}" alt="${item.name}">
           <div class="info">
             <h2>${item.name}</h2>
-            <p>Цена: ${item.price} ₽</p>
+            ${priceHtml}
             <p>Количество: ${item.quantity}</p>
-            <p>Итого: ${item.price * item.quantity} ₽</p>
+            <p>Итого: ${itemTotal.toFixed(2)} ₽</p>
           </div>
         `;
         cartContainer.appendChild(card);

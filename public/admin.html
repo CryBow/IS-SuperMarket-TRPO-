@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Админ-панель</title>
+  <link rel="stylesheet" href="styles/style.css">
+  <link rel="stylesheet" href="/styles/admin.css" />
+  <link rel="stylesheet" href="styles/main_style.css">
+</head>
+<body>
+  <div id="header-placeholder"></div>
+  <main>
+    <h1>Панель администратора</h1>
+
+    <div class="reviews-section">
+      <h2>Отзывы покупателей</h2>
+      <div id="reviewsList"></div>
+    </div>
+
+    <div class="promotions-section">
+      <h2>Управление акциями</h2>
+      <div class="promo-card form-card">
+        <form id="promotionForm">
+          <input type="text" placeholder="Название акции" name="title" required>
+          <select name="productId" id="productSelect" required></select>
+          <input type="number" name="discount" placeholder="Скидка (%)" min="1" max="99" required>
+          <label class="promo-label" for="startDate">Дата и время начала</label>
+          <input type="datetime-local" id="startDate" name="startDate" required>
+          <label class="promo-label" for="endDate">Дата и время окончания</label>
+          <input type="datetime-local" id="endDate" name="endDate" required>
+          <button type="submit">Добавить акцию</button>
+        </form>
+      </div>
+      <div id="promotionsList"></div>
+    </div>
+  </main>
+  <script src="/admin.js"></script>
+  <script src="/loadLayout-employee.js"></script>
+</body>
+</html>

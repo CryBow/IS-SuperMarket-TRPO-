@@ -58,7 +58,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     completeBtn.disabled = true;
     try {
-      const res = await fetch(`/api/collector/order/${orderId}/complete`, { method: 'POST' });
+      // Собираем то, что сборщик отметил: наличие, отсутствие и количества
+      const items = Array.from(document.querySelectorAll('#orderItems .order-item')).map(row => ({
+        id: Number(row.dataset.productId),
+        quantity: Number(row.querySelector('.item-qty input').value),
+        status: row.classList.contains('completed') ? 'done' : 'missing'
+      }));
+
+      const res = await fetch(`/api/collector/order/${orderId}/complete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items })
+      });
       if (!res.ok) {
         alert('Не удалось завершить сборку: ' + (await res.text()));
         completeBtn.disabled = false;
@@ -133,6 +144,7 @@ async function loadOrderItems() {
 
     const div = document.createElement('div');
     div.classList.add('order-item');
+    div.dataset.productId = item['id_Товара'];
     div.innerHTML = `
       <div class="item-status">
         <label class="mark-toggle done" title="Товар есть">
