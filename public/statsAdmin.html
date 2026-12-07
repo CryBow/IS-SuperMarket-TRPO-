@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Статистика магазина</title>
+    <link rel="stylesheet" href="/styles/style.css">
+    <link rel="stylesheet" href="/styles/main_style.css">
+    <link rel="stylesheet" href="/styles/stats_style.css">
+</head>
+
+<body>
+    <div id="header-placeholder"></div>
+
+    <main class="stats-page">
+        <h1>Статистика магазина</h1>
+
+        <div class="stats-period" role="group" aria-label="Период">
+            <button type="button" class="period-btn" data-period="day">День</button>
+            <button type="button" class="period-btn is-active" data-period="month">Месяц</button>
+            <button type="button" class="period-btn" data-period="all">Всё время</button>
+        </div>
+
+        <div id="adminStats" class="stats-sections">
+            <p class="stats-loading">Загрузка данных…</p>
+        </div>
+    </main>
+
+    <script src="/loadLayout-employee.js"></script>
+    <script src="/statsChart.js"></script>
+    <script src="/statsAdmin.js"></script>
+</body>
+
+</html>

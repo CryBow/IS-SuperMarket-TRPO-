@@ -76,6 +76,17 @@ function discountPercentSql(alias = 't') {
   ), 0)`;
 }
 
+// Период для статистики: день, месяц или всё время.
+// Считается от даты создания заказа (алиас таблицы "Заказы" по умолчанию z).
+function statsPeriodFilter(period, alias = 'z') {
+  if (period === 'day') return `${alias}."Дата_создания" >= date_trunc('day', NOW())`;
+  if (period === 'month') return `${alias}."Дата_создания" >= date_trunc('month', NOW())`;
+  return 'TRUE';
+}
+
+// Сколько дней показывает график активности у сотрудника
+const STATS_CHART_DAYS = 14;
+
 
 
 
@@ -498,6 +509,16 @@ app.get('/employeeForm', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'employeeForm.html'));
 });
 
+// Страница личной статистики сотрудника (сборщик/курьер) — US7
+app.get('/statsEmp', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'statsEmp.html'));
+});
+
+// Страница дашборда администратора — US8
+app.get('/statsAdmin', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'statsAdmin.html'));
+});
+
 
 
 
@@ -715,12 +736,20 @@ app.put('/api/employee/profile', async (req, res) => {
 // Получение заказов сборщика
 app.get('/api/collector/orders', async (req, res) => {
   const id_Сотрудника = req.session.employeeId;
+  // Сначала заказы, требующие работы ("Оформлен", "В сборке"), затем все остальные
+  // (Собран, В пути, Доставлен, Отменён) — внутри каждой группы по времени создания.
   const query = `
     SELECT з."id_Заказа", з."Дата_создания", з."Статус_заказа"
     FROM "Заказы" з
     JOIN "Заказ_Сотрудник" зс ON зс."id_Заказа" = з."id_Заказа"
     WHERE зс."id_Сотрудника" = $1 AND зс."Роль" = 'Сборщик'
-    ORDER BY з."id_Заказа" DESC
+    ORDER BY
+      CASE
+        WHEN з."Статус_заказа" IN ('Оформлен', 'В сборке') THEN 0
+        ELSE 1
+      END,
+      з."Дата_создания" DESC,
+      з."id_Заказа" DESC
   `;
   try {
     const result = await pool.query(query, [id_Сотрудника]);
@@ -748,15 +777,19 @@ app.get('/api/collector/order/:id/customer', async (req, res) => {
   }
 });
 
-// Получить товары в заказе
+// Получить товары в заказе (с ценами с учётом действующих акций)
 app.get('/api/collector/order/:id/items', async (req, res) => {
   const query = `
-    SELECT т."id_Товара", т."Название_товара" AS "Название", кт."Количество"
+    SELECT т."id_Товара", т."Название_товара" AS "Название", кт."Количество",
+           т."Цена",
+           ${discountedPriceSql('т')} AS "Цена_со_скидкой",
+           ${discountPercentSql('т')} AS "Размер_скидки"
     FROM "Заказы" з
     JOIN "Корзина" к ON к."id_Заказа" = з."id_Заказа"
     JOIN "Корзина_Товар" кт ON кт."id_Корзины" = к."id_Корзины"
     JOIN "Товар" т ON т."id_Товара" = кт."id_Товара"
     WHERE з."id_Заказа" = $1
+    ORDER BY т."Название_товара"
   `;
   try {
     const result = await pool.query(query, [req.params.id]);
@@ -910,10 +943,16 @@ app.post('/api/collector/order/:id/complete', async (req, res) => {
   }
 });
 
-// Получить все товары
+// Получить все товары (с ценами с учётом действующих акций)
 app.get('/api/collector/products', async (req, res) => {
   try {
-    const result = await pool.query('SELECT "id_Товара", "Название_товара", "Цена" FROM "Товар"');
+    const result = await pool.query(`
+      SELECT t."id_Товара", t."Название_товара", t."Цена",
+             ${discountedPriceSql('t')} AS "Цена_со_скидкой",
+             ${discountPercentSql('t')} AS "Размер_скидки"
+      FROM "Товар" t
+      ORDER BY t."Название_товара"
+    `);
     res.json(result.rows);
   } catch (err) {
     console.error('Ошибка получения товаров:', err);
@@ -964,6 +1003,80 @@ app.post('/api/collector/order/:id/add-products', async (req, res) => {
   } catch (err) {
     console.error('Ошибка добавления товаров в заказ:', err);
     res.status(500).send('Ошибка сервера');
+  }
+});
+
+// Отмена заказа с возвратом денег и бонусов покупателю.
+// Вызывается внутри уже открытой транзакции, заказ должен быть заблокирован FOR UPDATE.
+// Значения "Оплачено_баллами" и "Оплачено_картой" сохраняются для истории.
+async function cancelOrderWithRefund(client, order) {
+  let refundBonus = Number(order["Оплачено_баллами"]) || 0;
+  let refundMoney = Number(order["Оплачено_картой"]) || 0;
+
+  // Старые заказы без разбивки оплаты: считаем, что вся сумма списана с баланса
+  if (refundBonus === 0 && refundMoney === 0) {
+    refundMoney = Number(order["Стоимость_заказа"]) || 0;
+  }
+
+  await client.query(
+    `UPDATE "Покупатель"
+     SET "Баланс" = "Баланс" + $1,
+         "Баланс_баллов" = "Баланс_баллов" + $2
+     WHERE "id_Покупателя" = $3`,
+    [refundMoney, refundBonus, order["id_Покупателя"]]
+  );
+
+  await client.query(
+    `UPDATE "Заказы" SET "Статус_заказа" = 'Отменён' WHERE "id_Заказа" = $1`,
+    [order["id_Заказа"]]
+  );
+
+  return {
+    refundMoney: Math.round(refundMoney * 100) / 100,
+    refundBonus: Math.round(refundBonus * 100) / 100
+  };
+}
+
+// Отмена заказа сборщиком: деньги и бонусы возвращаются покупателю
+app.post('/api/collector/order/:id/cancel', async (req, res) => {
+  const orderId = req.params.id;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const orderRes = await client.query(
+      `SELECT "id_Заказа", "Статус_заказа", "Оплачено_баллами", "Оплачено_картой",
+              "Стоимость_заказа", "id_Покупателя"
+       FROM "Заказы"
+       WHERE "id_Заказа" = $1 FOR UPDATE`,
+      [orderId]
+    );
+
+    if (orderRes.rowCount === 0) {
+      const e = new Error('Заказ не найден');
+      e.status = 404;
+      throw e;
+    }
+
+    const order = orderRes.rows[0];
+    if (!['Оформлен', 'В сборке'].includes(order["Статус_заказа"])) {
+      const e = new Error('Отменить можно только заказ в статусе «Оформлен»');
+      e.status = 409;
+      throw e;
+    }
+
+    const refund = await cancelOrderWithRefund(client, order);
+
+    await client.query('COMMIT');
+
+    res.json({ success: true, ...refund });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Ошибка отмены заказа сборщиком:', err);
+    res.status(err.status || 500).send(err.status ? err.message : 'Ошибка сервера');
+  } finally {
+    client.release();
   }
 });
 
@@ -1612,7 +1725,431 @@ app.get('/api/discount-products', async (req, res) => {
   }
 });
 
+// ===== US7: личная статистика сотрудника (сборщик и курьер) =====
+app.get('/api/stats/employee', async (req, res) => {
+  const employeeId = req.session.employeeId;
+  if (!employeeId) {
+    return res.status(401).json({ error: 'Не авторизован' });
+  }
 
+  try {
+    const rolesRes = await pool.query(
+      `SELECT r."Название" AS role
+       FROM "Сотрудник_Роли" sr
+       JOIN "Роли_Сотрудников" r ON r."id_Роли" = sr."id_Роли"
+       WHERE sr."id_Сотрудника" = $1
+       ORDER BY r."Название"`,
+      [employeeId]
+    );
+    const roles = rolesRes.rows.map(r => r.role);
+
+    const dayF = statsPeriodFilter('day', 'z');
+    const monthF = statsPeriodFilter('month', 'z');
+
+    const statsFor = async (role) => {
+      // Сборщик считает заказы, прошедшие сборку (их статус уже сменился на «В пути»/«Доставлен»),
+      // курьер — только фактически доставленные.
+      const doneStatuses = role === 'Сборщик'
+        ? ['Собран', 'В пути', 'Доставлен']
+        : ['Доставлен'];
+      // Заказы, которые сейчас ждут именно этого сотрудника
+      const activeStatuses = role === 'Сборщик'
+        ? ['Оформлен', 'В сборке']
+        : ['Собран', 'В пути'];
+
+      // 1) Выполненные заказы и суммы
+      const ordersRes = await pool.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE ${dayF})   AS today,
+           COUNT(*) FILTER (WHERE ${monthF}) AS month,
+           COUNT(*)                          AS total,
+           COALESCE(SUM(z."Стоимость_заказа") FILTER (WHERE ${dayF}), 0)   AS sum_today,
+           COALESCE(SUM(z."Стоимость_заказа") FILTER (WHERE ${monthF}), 0) AS sum_month,
+           COALESCE(SUM(z."Стоимость_заказа"), 0)                          AS sum_total
+         FROM "Заказ_Сотрудник" zs
+         JOIN "Заказы" z ON z."id_Заказа" = zs."id_Заказа"
+         WHERE zs."id_Сотрудника" = $1
+           AND zs."Роль" = $2
+           AND z."Статус_заказа" = ANY($3::text[])`,
+        [employeeId, role, doneStatuses]
+      );
+
+      // 2) Единицы товара и число позиций в выполненных заказах
+      const itemsRes = await pool.query(
+        `SELECT
+           COALESCE(SUM(ct."Количество") FILTER (WHERE ${dayF}), 0)   AS units_today,
+           COALESCE(SUM(ct."Количество") FILTER (WHERE ${monthF}), 0) AS units_month,
+           COALESCE(SUM(ct."Количество"), 0)                          AS units_total,
+           COUNT(ct."id_Товара") FILTER (WHERE ${dayF})   AS pos_today,
+           COUNT(ct."id_Товара") FILTER (WHERE ${monthF}) AS pos_month,
+           COUNT(ct."id_Товара")                          AS pos_total
+         FROM "Заказ_Сотрудник" zs
+         JOIN "Заказы" z ON z."id_Заказа" = zs."id_Заказа"
+         JOIN "Корзина" k ON k."id_Заказа" = z."id_Заказа"
+         JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
+         WHERE zs."id_Сотрудника" = $1
+           AND zs."Роль" = $2
+           AND z."Статус_заказа" = ANY($3::text[])`,
+        [employeeId, role, doneStatuses]
+      );
+
+      // 3) Отменённые заказы, закреплённые за сотрудником
+      const cancelledRes = await pool.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE ${dayF})   AS today,
+           COUNT(*) FILTER (WHERE ${monthF}) AS month,
+           COUNT(*)                          AS total
+         FROM "Заказ_Сотрудник" zs
+         JOIN "Заказы" z ON z."id_Заказа" = zs."id_Заказа"
+         WHERE zs."id_Сотрудника" = $1
+           AND zs."Роль" = $2
+           AND z."Статус_заказа" = 'Отменён'`,
+        [employeeId, role]
+      );
+
+      // 4) Заказы, ожидающие сотрудника прямо сейчас, и сколько они уже ждут
+      const activeRes = await pool.query(
+        `SELECT COUNT(*) AS count,
+                COALESCE(AVG(EXTRACT(EPOCH FROM (NOW() - z."Дата_создания"))), 0) AS avg_seconds,
+                COALESCE(MAX(EXTRACT(EPOCH FROM (NOW() - z."Дата_создания"))), 0) AS max_seconds
+         FROM "Заказ_Сотрудник" zs
+         JOIN "Заказы" z ON z."id_Заказа" = zs."id_Заказа"
+         WHERE zs."id_Сотрудника" = $1
+           AND zs."Роль" = $2
+           AND z."Статус_заказа" = ANY($3::text[])`,
+        [employeeId, role, activeStatuses]
+      );
+
+      // 5) Активность по дням за последние STATS_CHART_DAYS дней
+      const chartRes = await pool.query(
+        `SELECT to_char(d.day, 'DD.MM') AS label,
+                COALESCE(agg.cnt, 0)   AS count,
+                COALESCE(agg.units, 0) AS units
+         FROM generate_series(
+                date_trunc('day', NOW()) - ($4::int || ' days')::interval,
+                date_trunc('day', NOW()),
+                '1 day'
+              ) AS d(day)
+         LEFT JOIN (
+           SELECT date_trunc('day', z."Дата_создания") AS day,
+                  COUNT(DISTINCT z."id_Заказа")        AS cnt,
+                  COALESCE(SUM(ct."Количество"), 0)    AS units
+           FROM "Заказ_Сотрудник" zs
+           JOIN "Заказы" z ON z."id_Заказа" = zs."id_Заказа"
+           LEFT JOIN "Корзина" k ON k."id_Заказа" = z."id_Заказа"
+           LEFT JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
+           WHERE zs."id_Сотрудника" = $1
+             AND zs."Роль" = $2
+             AND z."Статус_заказа" = ANY($3::text[])
+           GROUP BY 1
+         ) agg ON agg.day = d.day
+         ORDER BY d.day`,
+        [employeeId, role, doneStatuses, STATS_CHART_DAYS - 1]
+      );
+
+      const o = ordersRes.rows[0];
+      const it = itemsRes.rows[0];
+      const c = cancelledRes.rows[0];
+      const a = activeRes.rows[0];
+
+      const done = Number(o.total) || 0;
+      const cancelledTotal = Number(c.total) || 0;
+
+      return {
+        role,
+        title: role === 'Сборщик' ? 'Сборка' : 'Доставка',
+        unit: role === 'Сборщик' ? 'собрано заказов' : 'доставлено заказов',
+
+        today: Number(o.today) || 0,
+        month: Number(o.month) || 0,
+        total: done,
+
+        sumToday: Math.round(Number(o.sum_today) * 100) / 100,
+        sumMonth: Math.round(Number(o.sum_month) * 100) / 100,
+        sumTotal: Math.round(Number(o.sum_total) * 100) / 100,
+
+        units: {
+          today: Number(it.units_today) || 0,
+          month: Number(it.units_month) || 0,
+          total: Number(it.units_total) || 0
+        },
+        positions: {
+          today: Number(it.pos_today) || 0,
+          month: Number(it.pos_month) || 0,
+          total: Number(it.pos_total) || 0
+        },
+        cancelled: {
+          today: Number(c.today) || 0,
+          month: Number(c.month) || 0,
+          total: cancelledTotal
+        },
+
+        // Доля отмен среди закреплённых заказов
+        cancelRate: done + cancelledTotal > 0
+          ? Math.round((cancelledTotal / (done + cancelledTotal)) * 1000) / 10
+          : 0,
+
+        active: {
+          count: Number(a.count) || 0,
+          avgHours: Math.round((Number(a.avg_seconds) / 3600) * 10) / 10,
+          maxHours: Math.round((Number(a.max_seconds) / 3600) * 10) / 10
+        },
+
+        chart: chartRes.rows.map(r => ({
+          label: r.label,
+          count: Number(r.count) || 0,
+          units: Number(r.units) || 0
+        }))
+      };
+    };
+
+    const blocks = [];
+    if (roles.includes('Сборщик')) blocks.push(await statsFor('Сборщик'));
+    if (roles.includes('Курьер')) blocks.push(await statsFor('Курьер'));
+
+    res.json({ roles, chartDays: STATS_CHART_DAYS, blocks });
+  } catch (err) {
+    console.error('Ошибка получения статистики сотрудника:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+// ===== US8: дашборд администратора =====
+app.get('/api/admin/stats', async (req, res) => {
+  const period = ['day', 'month', 'all'].includes(req.query.period) ? req.query.period : 'month';
+  const filter = statsPeriodFilter(period, 'z');
+
+  // Динамика: день — по часам, месяц — по дням, всё время — по месяцам
+  const chartSql = {
+    day: `
+      SELECT to_char(d.bucket, 'HH24:00') AS label,
+             COALESCE(agg.cnt, 0) AS count,
+             COALESCE(agg.sum, 0) AS sum,
+             COALESCE(agg.cancelled, 0) AS cancelled
+      FROM generate_series(
+             date_trunc('hour', NOW()) - interval '23 hours',
+             date_trunc('hour', NOW()),
+             interval '1 hour') AS d(bucket)
+      LEFT JOIN (
+        SELECT date_trunc('hour', z."Дата_создания") AS bucket,
+               COUNT(*) FILTER (WHERE z."Статус_заказа" <> 'Отменён') AS cnt,
+               COALESCE(SUM(z."Стоимость_заказа") FILTER (WHERE z."Статус_заказа" <> 'Отменён'), 0) AS sum,
+               COUNT(*) FILTER (WHERE z."Статус_заказа" = 'Отменён') AS cancelled
+        FROM "Заказы" z GROUP BY 1
+      ) agg ON agg.bucket = d.bucket
+      ORDER BY d.bucket`,
+    month: `
+      SELECT to_char(d.bucket, 'DD.MM') AS label,
+             COALESCE(agg.cnt, 0) AS count,
+             COALESCE(agg.sum, 0) AS sum,
+             COALESCE(agg.cancelled, 0) AS cancelled
+      FROM generate_series(
+             date_trunc('day', NOW()) - interval '29 days',
+             date_trunc('day', NOW()),
+             interval '1 day') AS d(bucket)
+      LEFT JOIN (
+        SELECT date_trunc('day', z."Дата_создания") AS bucket,
+               COUNT(*) FILTER (WHERE z."Статус_заказа" <> 'Отменён') AS cnt,
+               COALESCE(SUM(z."Стоимость_заказа") FILTER (WHERE z."Статус_заказа" <> 'Отменён'), 0) AS sum,
+               COUNT(*) FILTER (WHERE z."Статус_заказа" = 'Отменён') AS cancelled
+        FROM "Заказы" z GROUP BY 1
+      ) agg ON agg.bucket = d.bucket
+      ORDER BY d.bucket`,
+    all: `
+      WITH months AS (
+        SELECT generate_series(
+                 date_trunc('month', COALESCE((SELECT MIN("Дата_создания") FROM "Заказы"), NOW())),
+                 date_trunc('month', NOW()),
+                 interval '1 month') AS bucket
+      )
+      SELECT to_char(m.bucket, 'MM.YY') AS label,
+             COALESCE(agg.cnt, 0) AS count,
+             COALESCE(agg.sum, 0) AS sum,
+             COALESCE(agg.cancelled, 0) AS cancelled
+      FROM months m
+      LEFT JOIN (
+        SELECT date_trunc('month', z."Дата_создания") AS bucket,
+               COUNT(*) FILTER (WHERE z."Статус_заказа" <> 'Отменён') AS cnt,
+               COALESCE(SUM(z."Стоимость_заказа") FILTER (WHERE z."Статус_заказа" <> 'Отменён'), 0) AS sum,
+               COUNT(*) FILTER (WHERE z."Статус_заказа" = 'Отменён') AS cancelled
+        FROM "Заказы" z GROUP BY 1
+      ) agg ON agg.bucket = m.bucket
+      ORDER BY m.bucket`,
+  };
+
+  try {
+    // Сводка по заказам за период
+    const ordersRes = await pool.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE z."Статус_заказа" <> 'Отменён') AS count,
+         COALESCE(SUM(z."Стоимость_заказа") FILTER (WHERE z."Статус_заказа" <> 'Отменён'), 0) AS sum,
+         COUNT(*) FILTER (WHERE z."Статус_заказа" = 'Отменён') AS cancelled,
+         COALESCE(SUM(z."Оплачено_баллами") FILTER (WHERE z."Статус_заказа" <> 'Отменён'), 0) AS bonuses,
+         COALESCE(SUM(z."Оплачено_картой") FILTER (WHERE z."Статус_заказа" <> 'Отменён'), 0) AS card
+       FROM "Заказы" z
+       WHERE ${filter}`
+    );
+
+    const ordersRow = ordersRes.rows[0];
+
+    // Распределение заказов по статусам
+    const statusesRes = await pool.query(
+      `SELECT z."Статус_заказа" AS status, COUNT(*) AS count
+       FROM "Заказы" z
+       WHERE ${filter}
+       GROUP BY 1
+       ORDER BY count DESC`
+    );
+
+    // Продажи по товарам: выручка распределяется пропорционально фактически оплаченной сумме заказа
+    const productsRes = await pool.query(
+      `WITH base AS (
+         SELECT k."id_Заказа" AS order_id,
+                SUM(t."Цена" * ct."Количество") AS base_sum
+         FROM "Корзина" k
+         JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
+         JOIN "Товар" t ON t."id_Товара" = ct."id_Товара"
+         GROUP BY k."id_Заказа"
+       )
+       SELECT t."id_Товара" AS id,
+              t."Название_товара" AS name,
+              t."Категория" AS category,
+              SUM(ct."Количество") AS units,
+              ROUND(SUM(
+                ct."Количество" * t."Цена" *
+                CASE WHEN COALESCE(b.base_sum, 0) > 0
+                     THEN z."Стоимость_заказа" / b.base_sum
+                     ELSE 1 END
+              )::numeric, 2) AS revenue
+       FROM "Заказы" z
+       JOIN "Корзина" k ON k."id_Заказа" = z."id_Заказа"
+       JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
+       JOIN "Товар" t ON t."id_Товара" = ct."id_Товара"
+       LEFT JOIN base b ON b.order_id = z."id_Заказа"
+       WHERE z."Статус_заказа" <> 'Отменён'
+         AND ${filter}
+       GROUP BY t."id_Товара", t."Название_товара", t."Категория"
+       ORDER BY revenue DESC, units DESC`
+    );
+
+    // Выручка по категориям товаров
+    const categoriesRes = await pool.query(
+      `WITH base AS (
+         SELECT k."id_Заказа" AS order_id,
+                SUM(t."Цена" * ct."Количество") AS base_sum
+         FROM "Корзина" k
+         JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
+         JOIN "Товар" t ON t."id_Товара" = ct."id_Товара"
+         GROUP BY k."id_Заказа"
+       )
+       SELECT COALESCE(t."Категория", 'Без категории') AS name,
+              SUM(ct."Количество") AS units,
+              ROUND(SUM(
+                ct."Количество" * t."Цена" *
+                CASE WHEN COALESCE(b.base_sum, 0) > 0
+                     THEN z."Стоимость_заказа" / b.base_sum
+                     ELSE 1 END
+              )::numeric, 2) AS revenue
+       FROM "Заказы" z
+       JOIN "Корзина" k ON k."id_Заказа" = z."id_Заказа"
+       JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
+       JOIN "Товар" t ON t."id_Товара" = ct."id_Товара"
+       LEFT JOIN base b ON b.order_id = z."id_Заказа"
+       WHERE z."Статус_заказа" <> 'Отменён'
+         AND ${filter}
+       GROUP BY 1
+       ORDER BY revenue DESC`
+    );
+
+    // Клиенты: всего в базе и сколько покупали за период
+    const customersRes = await pool.query(
+      `SELECT
+         (SELECT COUNT(*) FROM "Покупатель") AS total,
+         COUNT(DISTINCT z."id_Покупателя") AS active
+       FROM "Заказы" z
+       WHERE ${filter} AND z."Статус_заказа" <> 'Отменён'`
+    );
+
+    // Динамика за выбранный период
+    const chartRes = await pool.query(chartSql[period]);
+
+    // Статистика по сотрудникам: сборщики и курьеры отдельно
+    const employeesRes = await pool.query(
+      `SELECT s."id_Сотрудника" AS id,
+              TRIM(CONCAT_WS(' ', s."Фамилия", s."Имя")) AS name,
+              zs."Роль" AS role,
+              COUNT(*) AS count,
+              COALESCE(SUM(z."Стоимость_заказа"), 0) AS sum
+       FROM "Заказ_Сотрудник" zs
+       JOIN "Заказы" z ON z."id_Заказа" = zs."id_Заказа"
+       JOIN "Сотрудники" s ON s."id_Сотрудника" = zs."id_Сотрудника"
+       WHERE ${filter}
+         AND (
+           (zs."Роль" = 'Сборщик' AND z."Статус_заказа" IN ('Собран', 'В пути', 'Доставлен'))
+           OR (zs."Роль" = 'Курьер' AND z."Статус_заказа" = 'Доставлен')
+         )
+       GROUP BY s."id_Сотрудника", s."Фамилия", s."Имя", zs."Роль"
+       ORDER BY count DESC`
+    );
+
+    const count = Number(ordersRow.count) || 0;
+    const sum = Math.round(Number(ordersRow.sum) * 100) / 100;
+    const cancelled = Number(ordersRow.cancelled) || 0;
+    const totalOrders = count + cancelled;
+
+    res.json({
+      period,
+      orders: {
+        count,
+        sum,
+        cancelled,
+        avgCheck: count > 0 ? Math.round((sum / count) * 100) / 100 : 0,
+        cancelRate: totalOrders > 0 ? Math.round((cancelled / totalOrders) * 1000) / 10 : 0
+      },
+      payments: {
+        bonuses: Math.round(Number(ordersRow.bonuses) * 100) / 100,
+        card: Math.round(Number(ordersRow.card) * 100) / 100
+      },
+      statuses: statusesRes.rows.map(r => ({
+        status: r.status,
+        count: Number(r.count) || 0
+      })),
+      customers: {
+        total: Number(customersRes.rows[0].total) || 0,
+        active: Number(customersRes.rows[0].active) || 0
+      },
+      chart: chartRes.rows.map(r => ({
+        label: r.label,
+        count: Number(r.count) || 0,
+        sum: Math.round(Number(r.sum) * 100) / 100,
+        cancelled: Number(r.cancelled) || 0
+      })),
+      products: productsRes.rows.map(p => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        units: Number(p.units) || 0,
+        revenue: Number(p.revenue) || 0
+      })),
+      categories: categoriesRes.rows.map(c => ({
+        name: c.name,
+        units: Number(c.units) || 0,
+        revenue: Number(c.revenue) || 0
+      })),
+      employees: {
+        collectors: employeesRes.rows
+          .filter(e => e.role === 'Сборщик')
+          .map(e => ({ id: e.id, name: e.name, count: Number(e.count), sum: Math.round(Number(e.sum) * 100) / 100 })),
+        couriers: employeesRes.rows
+          .filter(e => e.role === 'Курьер')
+          .map(e => ({ id: e.id, name: e.name, count: Number(e.count), sum: Math.round(Number(e.sum) * 100) / 100 }))
+      }
+    });
+  } catch (err) {
+    console.error('Ошибка получения статистики администратора:', err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
 
 
 

@@ -1,0 +1,579 @@
+/* Статистика: общие стили для страниц сотрудника и администратора */
+.stats-page {
+  /* width: 100% обязателен: у flex-элемента с margin:auto ширина
+     сжимается до содержимого, и страница выглядит узкой колонкой */
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 30px 20px 60px;
+  box-sizing: border-box;
+}
+
+.stats-page h1 {
+  color: #394871;
+  text-align: center;
+  margin-top: 0;
+}
+
+.stats-subtitle {
+  text-align: center;
+  color: #666;
+  font-size: 15px;
+  margin: -10px 0 25px;
+}
+
+.stats-loading,
+.stats-empty {
+  text-align: center;
+  color: #777;
+  font-size: 15px;
+}
+
+.stats-empty {
+  background-color: #f7f9fc;
+  border: 1px dashed #cfd8e6;
+  border-radius: 10px;
+  padding: 24px 18px;
+  margin: 0;
+}
+
+.stats-empty p {
+  margin: 4px 0;
+}
+
+.stats-empty-hint {
+  font-size: 13px;
+  color: #8a93a5;
+}
+
+/* Блоки статистики */
+.stats-blocks,
+.stats-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.stats-block {
+  background-color: #fff;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.stats-block-title {
+  margin: 0 0 18px;
+  font-size: 20px;
+  color: #394871;
+  text-align: left;
+  border-bottom: 2px solid #eef1f7;
+  padding-bottom: 10px;
+}
+
+.stats-subblock h3 {
+  margin: 18px 0 10px;
+  font-size: 16px;
+  color: #394871;
+}
+
+.stats-subblock:first-of-type h3 {
+  margin-top: 0;
+}
+
+/* Внутри двухколоночного блока подзаголовки выравниваем по верху,
+   иначе «Сборщики» и «Курьеры» встают на разной высоте */
+.stats-two-col-inner {
+  align-items: start;
+}
+
+.stats-two-col-inner .stats-subblock {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.stats-two-col-inner .stats-subblock h3 {
+  margin-top: 0;
+}
+
+/* Карточки показателей */
+.stats-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.stats-card {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 22px 16px;
+  border-radius: 12px;
+  background-color: #f4f7fc;
+  border: 1px solid #e1e8f5;
+}
+
+.stats-card-muted {
+  background-color: #fafafa;
+  border-color: #ececec;
+}
+
+.stats-value {
+  font-size: 32px;
+  font-weight: bold;
+  color: #394871;
+  line-height: 1.1;
+}
+
+.stats-label {
+  font-size: 14px;
+  color: #667;
+  text-align: center;
+}
+
+.stats-note {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: #8a93a5;
+}
+
+/* Подзаголовки внутри блока */
+.stats-subtitle-line {
+  margin: 24px 0 12px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #394871;
+  text-transform: none;
+  border-bottom: 1px dashed #e3e8f2;
+  padding-bottom: 6px;
+}
+
+/* ===== График ===== */
+.stats-chart-host {
+  width: 100%;
+}
+
+.chart-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.line-chart {
+  display: block;
+  width: 100%;
+  /* Сохраняем пропорции viewBox, чтобы текст и точки не растягивались */
+  height: auto;
+  overflow: visible;
+}
+
+/* Зоны наведения: курсор подсказывает, что график интерактивный */
+.chart-hit {
+  cursor: crosshair;
+}
+
+/* Крупная подсказка при наведении */
+.chart-tooltip {
+  position: absolute;
+  z-index: 20;
+  min-width: 170px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.98);
+  border: 1px solid #d9e1f0;
+  box-shadow: 0 8px 22px rgba(30, 42, 70, 0.18);
+  pointer-events: none;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #333;
+}
+
+.chart-tooltip[hidden] {
+  display: none !important;
+}
+
+.chart-tooltip-title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #394871;
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.chart-tooltip-row + .chart-tooltip-row {
+  margin-top: 3px;
+}
+
+.chart-tooltip-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.chart-tooltip-name {
+  color: #667;
+}
+
+.chart-tooltip-value {
+  margin-left: auto;
+  font-weight: bold;
+  color: #394871;
+}
+
+.chart-empty {
+  text-align: center;
+  color: #8a93a5;
+  font-size: 14px;
+  padding: 30px 0;
+  margin: 0;
+}
+
+/* Компактные карточки дополнительных показателей */
+.stats-cards-compact .stats-card {
+  padding: 16px 12px;
+}
+
+.stats-cards-compact .stats-value {
+  font-size: 24px;
+}
+
+.stats-card-accent {
+  background-color: #eef2fa;
+  border-color: #d6e0f2;
+}
+
+.stats-card-danger {
+  background-color: #fdecea;
+  border-color: #f5c6c0;
+}
+
+.stats-card-danger .stats-value {
+  color: #c62828;
+}
+
+/* Блок «Сейчас в работе» */
+.stats-active {
+  background-color: #f4f7fc;
+  border: 1px solid #e1e8f5;
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+
+.stats-active-clear {
+  background-color: #f1f8f2;
+  border-color: #cfe8d4;
+  color: #2e7d32;
+  font-size: 15px;
+}
+
+.stats-active-head {
+  font-size: 15px;
+  color: #394871;
+  margin-bottom: 8px;
+}
+
+.stats-active-count {
+  font-size: 24px;
+  font-weight: bold;
+  margin-right: 6px;
+}
+
+.stats-active-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  font-size: 14px;
+  color: #556;
+}
+
+.stats-active-times strong {
+  color: #394871;
+}
+
+/* ===== Дашборд администратора: сетка показателей ===== */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-height: 120px;
+  padding: 22px 20px;
+  border-radius: 14px;
+  background-color: #f4f7fc;
+  border: 1px solid #e1e8f5;
+}
+
+.kpi-accent {
+  background-color: #eef2fa;
+  border-color: #d6e0f2;
+}
+
+.kpi-danger {
+  background-color: #fdecea;
+  border-color: #f5c6c0;
+}
+
+.kpi-muted {
+  background-color: #fafafa;
+  border-color: #ececec;
+}
+
+.kpi-value {
+  font-size: 34px;
+  font-weight: bold;
+  color: #394871;
+  line-height: 1.1;
+}
+
+.kpi-danger .kpi-value {
+  color: #c62828;
+}
+
+.kpi-label {
+  font-size: 14px;
+  color: #667;
+}
+
+/* Две колонки на широких экранах */
+.stats-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 24px;
+}
+
+.stats-two-col-inner {
+  gap: 24px;
+}
+
+.stats-two-col .stats-block {
+  margin: 0;
+}
+
+/* Легенда графика */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: center;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #556;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend-line {
+  display: inline-block;
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.legend-line.primary {
+  background-color: #394871;
+}
+
+.legend-line.secondary {
+  background-color: #e53935;
+  height: 0;
+  border-top: 3px dashed #e53935;
+}
+
+/* Распределение по статусам */
+.status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.status-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 44px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: #444;
+}
+
+.status-name {
+  font-weight: bold;
+  color: #394871;
+}
+
+.status-bar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background-color: #eef1f7;
+  overflow: hidden;
+}
+
+.status-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background-color: #f0a500;
+}
+
+.status-row.is-done .status-bar span {
+  background-color: #4CAF50;
+}
+
+.status-row.is-cancelled .status-bar span {
+  background-color: #e53935;
+}
+
+.status-count {
+  text-align: right;
+  font-weight: bold;
+  color: #394871;
+}
+
+/* Компактные показатели оплаты и клиентов */
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.mini-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 12px;
+  background-color: #f7f9fc;
+  border: 1px solid #e8edf6;
+}
+
+.mini-value {
+  font-size: 20px;
+  font-weight: bold;
+  color: #394871;
+}
+
+.mini-label {
+  font-size: 13px;
+  color: #667;
+}
+
+/* График крупнее */
+.stats-block .line-chart {
+  max-height: 340px;
+}
+
+@media (max-width: 900px) {
+  .stats-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .kpi-value {
+    font-size: 26px;
+  }
+
+  .status-row {
+    grid-template-columns: 90px 1fr 36px;
+    gap: 8px;
+    font-size: 13px;
+  }
+}
+
+/* Таблицы */
+.stats-table-wrap {
+  overflow-x: auto;
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #eef1f7;
+  font-size: 15px;
+  color: #333;
+}
+
+.stats-table th {
+  color: #394871;
+  font-weight: bold;
+  font-size: 14px;
+  background-color: #f7f9fc;
+}
+
+.stats-table tbody tr:hover {
+  background-color: #fafcff;
+}
+
+.stats-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Переключатель периода */
+.stats-period {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 26px;
+  flex-wrap: wrap;
+}
+
+.period-btn {
+  padding: 9px 22px;
+  font-size: 15px;
+  border-radius: 20px;
+  border: 1.5px solid #394871;
+  background-color: #fff;
+  color: #394871;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.period-btn:hover {
+  background-color: #eef2fa;
+}
+
+.period-btn.is-active {
+  background-color: #394871;
+  color: #fff;
+}
+
+@media (max-width: 600px) {
+  .stats-page {
+    padding: 20px 12px 40px;
+  }
+
+  .stats-block {
+    padding: 16px;
+  }
+
+  .stats-value {
+    font-size: 26px;
+  }
+}

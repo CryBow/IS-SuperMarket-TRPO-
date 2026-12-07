@@ -65,6 +65,58 @@ h2 {
 .item-name {
   flex: 2;
   font-weight: bold;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Строка цен под названием товара */
+.item-prices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: normal;
+  font-size: 14px;
+}
+
+.item-prices .price-regular {
+  color: #444;
+}
+
+.item-prices .price-old {
+  color: #999;
+  text-decoration: line-through;
+}
+
+.item-prices .price-new {
+  color: #2e7d32;
+  font-weight: bold;
+}
+
+.item-prices .price-discount {
+  background-color: #e53935;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+/* Сумма по позиции с учётом количества и скидки */
+.item-line-total {
+  flex: 0 0 110px;
+  text-align: right;
+  font-weight: bold;
+  color: #2e7d32;
+  white-space: nowrap;
+}
+
+.order-item.missing .item-line-total {
+  color: #b00020;
+  text-decoration: line-through;
+  opacity: 0.6;
 }
 
 /* Количество */
@@ -183,6 +235,81 @@ button.complete-order {
 
 button.complete-order:hover {
   background-color: #388e3c;
+}
+
+/* Кнопка отмены заказа сборщиком */
+button.cancel-order {
+  background-color: #f44336;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  font-size: 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  margin-top: 10px;
+}
+
+button.cancel-order:hover {
+  background-color: #d32f2f;
+}
+
+button.cancel-order:disabled:hover {
+  background-color: #f44336;
+}
+
+.collect-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+/* Панель заказа: сумма, скидка, итог */
+.order-summary-panel {
+  width: 100%;
+  max-width: 560px;
+  box-sizing: border-box;
+  margin: 0 auto 10px auto;
+  padding: 14px 18px;
+  background-color: #f8f8f8;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+}
+
+.order-summary-panel[hidden] {
+  display: none !important;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0;
+  font-size: 15px;
+  color: #444;
+}
+
+.summary-row.summary-discount {
+  color: #e53935;
+  font-weight: bold;
+}
+
+.summary-row.summary-total {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #ddd;
+  font-size: 18px;
+  font-weight: bold;
+  color: #394871;
+}
+
+.empty-orders {
+  text-align: center;
+  color: #777;
+  font-size: 16px;
 }
 
 button.add-to-cart {
