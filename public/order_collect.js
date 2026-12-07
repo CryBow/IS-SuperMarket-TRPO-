@@ -6,6 +6,7 @@ const EDITABLE_STATUSES = ['Оформлен', 'В сборке'];
 
 let isEditable = false;
 let itemStates = new Map();
+let orderItems = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
   const titleEl = document.getElementById('orderTitle');
@@ -13,6 +14,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const customerCard = document.getElementById('customerCard');
   const completeBtn = document.getElementById('completeOrderBtn');
   const addBtn = document.getElementById('addProductsBtn');
+  const cancelBtn = document.getElementById('cancelOrderBtn');
 
   if (!orderId) {
     titleEl.textContent = 'Заказ не выбран';
@@ -83,6 +85,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // Отмена заказа сборщиком: покупателю возвращаются деньги и бонусы
+  cancelBtn.addEventListener('click', async () => {
+    if (!isEditable) return;
+
+    if (!confirm('Отменить заказ? Покупателю вернутся списанные деньги и бонусы.')) {
+      return;
+    }
+
+    cancelBtn.disabled = true;
+    try {
+      const res = await fetch(`/api/collector/order/${orderId}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+
+      if (!res.ok) {
+        alert('Не удалось отменить заказ: ' + (await res.text()));
+        cancelBtn.disabled = false;
+        return;
+      }
+
+      const data = await res.json();
+      alert(
+        `Заказ отменён.\n` +
+        `Возвращено на баланс: ${formatMoney(data.refundMoney)} ₽\n` +
+        `Возвращено бонусов: ${formatMoney(data.refundBonus)}`
+      );
+      window.location.href = 'collectorPage.html';
+    } catch (err) {
+      console.error('Ошибка отмены заказа:', err);
+      alert('Ошибка соединения');
+      cancelBtn.disabled = false;
+    }
+  });
+
   addBtn.addEventListener('click', async () => {
     if (!isEditable) return;
 
@@ -112,6 +149,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       await loadOrderItems();
+      document.querySelectorAll('#productList input[type=checkbox]').forEach(cb => { cb.checked = false; });
     } catch (err) {
       console.error('Ошибка добавления товаров:', err);
       alert('Ошибка соединения');
@@ -120,10 +158,44 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // Поиск по списку товаров для добавления
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      const query = searchInput.value.trim().toLowerCase();
+      document.querySelectorAll('#productList .catalog-item').forEach(row => {
+        const name = (row.dataset.name || '').toLowerCase();
+        row.hidden = query !== '' && !name.includes(query);
+      });
+    });
+  }
+
   if (!isEditable) {
     lockEverything();
   }
 });
+
+function formatMoney(value) {
+  return Number(value || 0).toFixed(2);
+}
+
+// Разметка цены: со скидкой — старая цена, новая цена и процент скидки
+function priceHtml(basePrice, finalPrice, discount) {
+  const base = Number(basePrice) || 0;
+  const final = Number(finalPrice) || 0;
+  const percent = Number(discount) || 0;
+  const hasDiscount = percent > 0 && final < base;
+
+  if (!hasDiscount) {
+    return `<span class="price-regular">${formatMoney(base)} ₽</span>`;
+  }
+
+  return `
+    <span class="price-old">${formatMoney(base)} ₽</span>
+    <span class="price-new">${formatMoney(final)} ₽</span>
+    <span class="price-discount">Скидка ${percent}%</span>
+  `;
+}
 
 async function loadOrderItems() {
   const res = await fetch(`/api/collector/order/${orderId}/items`);
@@ -131,20 +203,28 @@ async function loadOrderItems() {
   const container = document.getElementById('orderItems');
   container.innerHTML = '';
   itemStates = new Map();
+  orderItems = Array.isArray(items) ? items : [];
 
-  if (!Array.isArray(items) || items.length === 0) {
+  if (orderItems.length === 0) {
     container.innerHTML = '<p>В заказе нет товаров.</p>';
     updateCompleteState();
+    updateSummary();
     return;
   }
 
-  items.forEach((item, index) => {
+  orderItems.forEach((item, index) => {
     const key = `${item['id_Товара']}-${index}`;
     itemStates.set(key, null);
+
+    const basePrice = Number(item['Цена']) || 0;
+    const finalPrice = Number(item['Цена_со_скидкой'] ?? item['Цена']) || 0;
+    const discount = Number(item['Размер_скидки']) || 0;
+    const quantity = Number(item['Количество']) || 0;
 
     const div = document.createElement('div');
     div.classList.add('order-item');
     div.dataset.productId = item['id_Товара'];
+    div.dataset.price = finalPrice;
     div.innerHTML = `
       <div class="item-status">
         <label class="mark-toggle done" title="Товар есть">
@@ -152,8 +232,12 @@ async function loadOrderItems() {
           <span>✓</span>
         </label>
       </div>
-      <div class="item-name"><strong>${item['Название'] || ''}</strong></div>
-      <div class="item-qty">Кол-во: <input type="number" value="${item['Количество'] || 0}" min="0"></div>
+      <div class="item-name">
+        <strong>${item['Название'] || ''}</strong>
+        <div class="item-prices">${priceHtml(basePrice, finalPrice, discount)}</div>
+      </div>
+      <div class="item-qty">Кол-во: <input type="number" value="${quantity}" min="0"></div>
+      <div class="item-line-total">${formatMoney(finalPrice * quantity)} ₽</div>
       <div class="item-status">
         <label class="mark-toggle missing" title="Товара нет в наличии">
           <input type="checkbox" class="check-missing">
@@ -165,12 +249,20 @@ async function loadOrderItems() {
     const done = div.querySelector('.check-done');
     const missing = div.querySelector('.check-missing');
     const qtyInput = div.querySelector('.item-qty input');
+    const lineTotal = div.querySelector('.item-line-total');
 
     if (!isEditable) {
       done.disabled = true;
       missing.disabled = true;
       qtyInput.disabled = true;
     }
+
+    // Количество влияет на сумму по позиции и на итоговую панель
+    qtyInput.addEventListener('input', () => {
+      const qty = Math.max(0, Number(qtyInput.value) || 0);
+      lineTotal.textContent = `${formatMoney(finalPrice * qty)} ₽`;
+      updateSummary();
+    });
 
     done.addEventListener('change', () => {
       if (done.checked) {
@@ -183,6 +275,7 @@ async function loadOrderItems() {
         div.classList.remove('completed');
       }
       updateCompleteState();
+      updateSummary();
     });
 
     missing.addEventListener('change', () => {
@@ -196,12 +289,71 @@ async function loadOrderItems() {
         div.classList.remove('missing');
       }
       updateCompleteState();
+      updateSummary();
     });
 
     container.appendChild(div);
   });
 
   updateCompleteState();
+  updateSummary();
+}
+
+// Панель заказа: количество, сумма со скидкой и размер скидки
+function updateSummary() {
+  const panel = document.getElementById('orderSummary');
+  if (!panel) return;
+
+  const rows = Array.from(document.querySelectorAll('#orderItems .order-item'));
+  if (rows.length === 0) {
+    panel.innerHTML = '';
+    panel.hidden = true;
+    return;
+  }
+
+  let units = 0;
+  let total = 0;
+  let baseTotal = 0;
+
+  rows.forEach(row => {
+    // Отмеченные как отсутствующие при завершении сборки удаляются из заказа
+    if (row.classList.contains('missing')) return;
+
+    const item = orderItems.find(i => Number(i['id_Товара']) === Number(row.dataset.productId));
+    if (!item) return;
+
+    const qty = Math.max(0, Number(row.querySelector('.item-qty input').value) || 0);
+    const basePrice = Number(item['Цена']) || 0;
+    const finalPrice = Number(item['Цена_со_скидкой'] ?? item['Цена']) || 0;
+
+    units += qty;
+    total += finalPrice * qty;
+    baseTotal += basePrice * qty;
+  });
+
+  const discountSum = Math.round((baseTotal - total) * 100) / 100;
+  const positions = rows.filter(row => !row.classList.contains('missing')).length;
+
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="summary-row">
+      <span>Позиций в заказе</span>
+      <span>${positions} · ${units} ед.</span>
+    </div>
+    <div class="summary-row">
+      <span>Сумма без скидки</span>
+      <span>${formatMoney(baseTotal)} ₽</span>
+    </div>
+    ${discountSum > 0 ? `
+    <div class="summary-row summary-discount">
+      <span>Скидка по акциям</span>
+      <span>−${formatMoney(discountSum)} ₽</span>
+    </div>` : ''}
+    <div class="summary-row summary-total">
+      <span>Итого к оплате</span>
+      <span>${formatMoney(total)} ₽</span>
+    </div>
+  `;
 }
 
 function updateCompleteState() {
@@ -242,11 +394,18 @@ async function loadProductList() {
   products.forEach(p => {
     const div = document.createElement('div');
     div.classList.add('catalog-item');
+    div.dataset.name = p['Название_товара'] || '';
+
+    const basePrice = Number(p['Цена']) || 0;
+    const finalPrice = Number(p['Цена_со_скидкой'] ?? p['Цена']) || 0;
+    const discount = Number(p['Размер_скидки']) || 0;
 
     div.innerHTML = `
       <input type="checkbox" data-id="${p['id_Товара']}">
-      <div class="item-name"><strong>${p['Название_товара'] || ''}</strong></div>
-      <div class="item-price">${p['Цена']} ₽</div>
+      <div class="item-name">
+        <strong>${p['Название_товара'] || ''}</strong>
+        <div class="item-prices">${priceHtml(basePrice, finalPrice, discount)}</div>
+      </div>
       <div class="item-qty"><input id="qty-${p['id_Товара']}" type="number" min="1" value="1"></div>
     `;
 

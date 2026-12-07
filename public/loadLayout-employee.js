@@ -33,6 +33,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   const collectorBtn = document.getElementById('collector-page-btn');
   const courierBtn = document.getElementById('courier-page-btn');
   const adminBtn = document.getElementById('admin-btn');
+  const statsBtn = document.getElementById('stats-btn');
   const profileBtn = document.getElementById('employeeForm');
 
   // Курьеру не показываем сборку, сборщику - доставку, остальным - админку
@@ -45,11 +46,40 @@ window.addEventListener("DOMContentLoaded", async () => {
     profileBtn.parentElement.appendChild(profileBtn);
   }
 
-  // Вкладка "Статистика" отключена в разметке и обработчика не имеет
+  // Статистика: сборщик и курьер видят личную, администратор — дашборд магазина
+  const canSeeEmployeeStats = roles.includes('Сборщик') || roles.includes('Курьер');
+  const isAdmin = roles.includes('Администратор');
+
+  if (statsBtn) {
+    if (canSeeEmployeeStats || isAdmin) {
+      statsBtn.disabled = false;
+      statsBtn.style.opacity = '';
+      statsBtn.style.cursor = '';
+      statsBtn.title = isAdmin && !canSeeEmployeeStats ? 'Статистика магазина' : 'Моя статистика';
+    } else {
+      statsBtn.disabled = true;
+      statsBtn.style.opacity = '0.5';
+      statsBtn.style.cursor = 'not-allowed';
+      statsBtn.title = 'Статистика доступна сборщикам, курьерам и администраторам';
+    }
+  }
+
   const nav = [
     {
       id: 'employeeForm',
       handler: () => { window.location.href = '/employeeForm'; }
+    },
+    {
+      id: 'stats-btn',
+      handler: () => {
+        if (isAdmin && !canSeeEmployeeStats) {
+          window.location.href = '/statsAdmin';
+        } else if (canSeeEmployeeStats) {
+          window.location.href = '/statsEmp';
+        } else {
+          alert('Раздел «Статистика» доступен сборщикам, курьерам и администраторам');
+        }
+      }
     },
     {
       id: 'collector-page-btn',

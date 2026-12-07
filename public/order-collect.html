@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Сборка заказа</title>
     <link rel="stylesheet" href="/styles/order_collect.css">
     <link rel="stylesheet" href="/styles/style.css">
@@ -23,7 +24,13 @@
 
         <h2>Товары в заказе</h2>
         <div id="orderItems" class="order-items"></div>
-        <button id="completeOrderBtn" class="complete-order" disabled>Заказ собран</button>
+
+        <div id="orderSummary" class="order-summary-panel"></div>
+
+        <div class="collect-actions">
+            <button id="completeOrderBtn" class="complete-order" disabled>Заказ собран</button>
+            <button id="cancelOrderBtn" class="cancel-order" type="button">Отменить заказ</button>
+        </div>
         <p id="collectHint" class="collect-hint"></p>
     </div>
     <div class="container">
