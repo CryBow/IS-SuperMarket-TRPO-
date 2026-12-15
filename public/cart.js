@@ -12,6 +12,9 @@ window.addEventListener('DOMContentLoaded', async () => {
       currentCart = cart;
       console.log('Данные корзины:', cart);
 
+      // Держим localStorage в актуальном состоянии (в т.ч. после повтора заказа)
+      localStorage.setItem('checkout_cart', JSON.stringify(cart));
+
       let total = 0;
 
       cartContainer.innerHTML = '';

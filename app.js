@@ -397,6 +397,155 @@ app.get('/order-details/:id', async (req, res) => {
   }
 });
 
+// US9: отмена заказа покупателем с возвратом денег и бонусов
+app.post('/api/orders/:id/cancel', async (req, res) => {
+  if (!req.session.user) {
+    return res.status(401).send('Покупатель не авторизован');
+  }
+
+  const orderId = req.params.id;
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const orderRes = await client.query(
+      `SELECT "id_Заказа", "Статус_заказа", "Оплачено_баллами", "Оплачено_картой",
+              "Стоимость_заказа", "id_Покупателя"
+       FROM "Заказы"
+       WHERE "id_Заказа" = $1 FOR UPDATE`,
+      [orderId]
+    );
+
+    if (orderRes.rowCount === 0) {
+      const e = new Error('Заказ не найден');
+      e.status = 404;
+      throw e;
+    }
+
+    const order = orderRes.rows[0];
+
+    // Отменять можно только собственный заказ
+    if (Number(order["id_Покупателя"]) !== Number(req.session.user["id_Покупателя"])) {
+      const e = new Error('Заказ не найден');
+      e.status = 404;
+      throw e;
+    }
+
+    if (order["Статус_заказа"] !== 'Оформлен') {
+      // Показываем фактический статус — так понятно, почему отмена невозможна
+      const e = new Error(
+        `Отменить можно только заказ в статусе «Оформлен». Сейчас заказ в статусе «${order["Статус_заказа"]}».`
+      );
+      e.status = 409;
+      throw e;
+    }
+
+    const refund = await cancelOrderWithRefund(client, order);
+
+    await client.query('COMMIT');
+
+    res.json({ success: true, ...refund });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Ошибка отмены заказа покупателем:', err);
+    res.status(err.status || 500).send(err.status ? err.message : 'Ошибка сервера');
+  } finally {
+    client.release();
+  }
+});
+
+// US10: повтор заказа — товары добавляются в корзину по текущим ценам
+app.post('/api/orders/:id/repeat', async (req, res) => {
+  if (!req.session.user) {
+    return res.status(401).send('Покупатель не авторизован');
+  }
+
+  const orderId = req.params.id;
+
+  try {
+    const orderRes = await pool.query(
+      'SELECT "id_Заказа" FROM "Заказы" WHERE "id_Заказа" = $1 AND "id_Покупателя" = $2',
+      [orderId, req.session.user["id_Покупателя"]]
+    );
+    if (orderRes.rowCount === 0) {
+      return res.status(404).send('Заказ не найден');
+    }
+
+    // Товары заказа, которые ещё есть в каталоге, с актуальными ценами (с учётом действующих акций)
+    const itemsRes = await pool.query(
+      `SELECT ct."id_Товара" AS id,
+              ct."Количество" AS quantity,
+              t."Название_товара" AS name,
+              t."Изображение" AS image,
+              ${discountedPriceSql('t')} AS price
+       FROM "Корзина" k
+       JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
+       JOIN "Товар" t ON t."id_Товара" = ct."id_Товара"
+       WHERE k."id_Заказа" = $1
+       ORDER BY t."Название_товара"`,
+      [orderId]
+    );
+
+    // Проверяем, что все товары заказа ещё существуют в каталоге
+    const orderedIdsRes = await pool.query(
+      `SELECT ct."id_Товара" AS id
+       FROM "Корзина" k
+       JOIN "Корзина_Товар" ct ON ct."id_Корзины" = k."id_Корзины"
+       WHERE k."id_Заказа" = $1`,
+      [orderId]
+    );
+    const orderedIds = orderedIdsRes.rows.map(r => Number(r.id));
+
+    const existingRes = orderedIds.length
+      ? await pool.query('SELECT "id_Товара" AS id FROM "Товар" WHERE "id_Товара" = ANY($1::int[])', [orderedIds])
+      : { rows: [] };
+    const existingIds = new Set(existingRes.rows.map(r => Number(r.id)));
+    const missingIds = orderedIds.filter(id => !existingIds.has(id));
+
+    // Повтор заказа заменяет текущую корзину товарами из заказа,
+    // а не добавляется к ней
+    const cart = [];
+    const added = [];
+
+    for (const item of itemsRes.rows) {
+      const id = Number(item.id);
+      const quantity = Number(item.quantity) || 1;
+
+      // На случай, если один и тот же товар встретится дважды — суммируем
+      const existing = cart.find(entry => entry.id === id);
+      if (existing) {
+        existing.quantity += quantity;
+      } else {
+        cart.push({
+          id,
+          name: item.name,
+          // Цена актуальная на момент повтора, с учётом действующих акций
+          price: Number(item.price),
+          image: item.image,
+          quantity
+        });
+      }
+
+      added.push({ id, name: item.name, quantity, price: Number(item.price) });
+    }
+
+    res.cookie('cart', JSON.stringify(cart), { httpOnly: false, maxAge: 1000 * 60 * 60 });
+
+    res.json({
+      success: true,
+      added,
+      skippedCount: missingIds.length,
+      // Товары, которых больше нет в каталоге
+      skipped: missingIds.map(id => ({ id })),
+      cartSize: cart.length
+    });
+  } catch (err) {
+    console.error('Ошибка повторения заказа:', err);
+    res.status(500).send('Ошибка сервера');
+  }
+});
+
 // POST /submit-review — сохраняем новый отзыв
 app.post('/submit-review', async (req, res) => {
   if (!req.session.user) {

@@ -164,10 +164,20 @@ async function loadOrders() {
             <p><strong>Сумма:</strong> ${Number(order.Стоимость_заказа).toFixed(2)} ₽</p>
             <p><strong>Количество позиций:</strong> ${order.total_items}</p>
             ${reviewBadge(order)}
+            <div class="order-card-actions">
+              <button type="button" class="order-action-btn repeat-btn"
+                      data-repeat-order="${order.id_Заказа}">Повторить заказ</button>
+              ${order.Статус_заказа === 'Оформлен' ? `
+                <button type="button" class="order-action-btn cancel-btn"
+                        data-cancel-order="${order.id_Заказа}">Отменить заказ</button>
+              ` : ''}
+            </div>
           `;
 
-          orderCard.addEventListener('click', () => {
-          window.location.href = `/order-details/${order.id_Заказа}`;
+          orderCard.addEventListener('click', (e) => {
+            // Кнопки действий обрабатываются отдельно — не открываем детали заказа
+            if (e.target.closest('.order-action-btn')) return;
+            window.location.href = `/order-details/${order.id_Заказа}`;
           });
           
           ordersContainer.appendChild(orderCard);
