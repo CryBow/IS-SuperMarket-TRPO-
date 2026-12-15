@@ -60,6 +60,18 @@
         </p>
       </div>
 
+      <!-- US10: повтор заказа; US9: отмена, пока заказ не собран -->
+      <div class="order-actions">
+        <button type="button" class="order-action-btn repeat-btn"
+                data-repeat-order="<%= order.id_Заказа %>">Повторить заказ</button>
+
+        <% if (order.status === 'Оформлен') { %>
+          <button type="button" class="order-action-btn cancel-btn"
+                  data-cancel-order="<%= order.id_Заказа %>">Отменить заказ</button>
+        <% } %>
+      </div>
+      <p id="orderActionMessage" class="order-action-message" hidden></p>
+
     </div>
 
     <!-- Блок «Отзыв» -->
@@ -140,6 +152,7 @@
 
   <script src="/loadLayout.js"></script>
   <script src="/frontend.js"></script>
+  <script src="/orderActions.js"></script>
   <script src="/app.js"></script>
 </body>
 

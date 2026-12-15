@@ -1,3 +1,58 @@
+// Количество товаров и сумма корзины для индикаторов (бейдж в шапке)
+async function fetchCartSummary() {
+  const res = await fetch('/get-cart');
+  if (!res.ok) throw new Error('Не удалось загрузить корзину');
+
+  const cart = await res.json();
+  const items = Array.isArray(cart) ? cart : [];
+
+  let units = 0;
+  let total = 0;
+
+  items.forEach(item => {
+    const quantity = Number(item.quantity) || 0;
+    units += quantity;
+    total += (Number(item.price) || 0) * quantity;
+  });
+
+  return { units, total: Math.round(total * 100) / 100 };
+}
+
+// «1 товар», «3 товара», «7 товаров»
+function pluralizeProducts(count) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+
+  if (mod10 === 1 && mod100 !== 11) return 'товар';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'товара';
+  return 'товаров';
+}
+
+// Обновляет красный бейдж на кнопке «Корзина»
+async function refreshCartIndicators() {
+  let summary;
+  try {
+    summary = await fetchCartSummary();
+  } catch (err) {
+    console.error('Ошибка обновления индикаторов корзины:', err);
+    return;
+  }
+
+  const badge = document.getElementById('cart-badge');
+  if (badge) {
+    if (summary.units > 0) {
+      badge.textContent = summary.units > 99 ? '99+' : String(summary.units);
+      badge.hidden = false;
+    } else {
+      badge.hidden = true;
+    }
+  }
+}
+
+// Доступно из других скриптов страницы
+window.refreshCartIndicators = refreshCartIndicators;
+window.fetchCartSummary = fetchCartSummary;
+
 window.addEventListener("DOMContentLoaded", async () => {
   // Загружаем header и footer
   const loadHTML = async (id, url) => {
